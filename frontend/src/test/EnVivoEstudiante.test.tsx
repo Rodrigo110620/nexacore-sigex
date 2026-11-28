@@ -19,6 +19,8 @@ let visibilidad: DocumentVisibilityState = 'visible'
 describe('conexión en vivo del estudiante', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    // Al mediodía: cerca de medianoche (el CI corre en UTC) el día cambiaba durante la prueba y fallaba.
+    vi.setSystemTime(new Date(2026, 10, 28, 12, 0))
     vi.clearAllMocks()
     visibilidad = 'visible'
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibilidad)
@@ -28,7 +30,8 @@ describe('conexión en vivo del estudiante', () => {
   it('el día de su examen abre la conexión en vivo', async () => {
     vi.mocked(obtenerMisExamenes).mockResolvedValue([{ fecha: hoy() }] as never)
     render(<EnVivoEstudiante />)
-    await act(async () => { await vi.runOnlyPendingTimersAsync() })
+    // Solo las promesas pendientes: sin adelantar el reloj (la revisión de cada 30 min no hace falta aquí).
+    await act(async () => { await Promise.resolve() })
     expect(escucharEventos).toHaveBeenCalledWith('/mi/eventos', expect.any(Object))
   })
 
