@@ -1,4 +1,32 @@
 import api from './api'
+import { isNetworkError } from '../utils/examFormUtils'
+
+/**
+ * Perfil y exámenes del estudiante guardados en su celular: sin conexión sigue viendo su aula, fecha y hora (el QR
+ * temporal no: ese lo genera el servidor; para entrar sin conexión sirve el QR fijo del correo). Por cuenta.
+ */
+export const PREFIJO_PORTAL = 'sigex:portal:'
+function cuenta(): string {
+  try {
+    const payload = JSON.parse(atob((localStorage.getItem('token') ?? '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: string }
+    return encodeURIComponent(payload.sub ?? 'usuario')
+  } catch { return 'usuario' }
+}
+function guardarEnPortal<T>(nombre: string, dato: T) {
+  try { localStorage.setItem(`${PREFIJO_PORTAL}${cuenta()}:${nombre}`, JSON.stringify({ dato, guardadoEn: Date.now() })) } catch { /* sin espacio */ }
+}
+function guardadoEnPortal<T>(nombre: string): T | null {
+  try { return (JSON.parse(localStorage.getItem(`${PREFIJO_PORTAL}${cuenta()}:${nombre}`) ?? 'null') as { dato: T } | null)?.dato ?? null }
+  catch { return null }
+}
+/** Al cerrar sesión con conexión. */
+export function borrarPortalGuardado() {
+  try {
+    const claves: string[] = []
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith(PREFIJO_PORTAL)) claves.push(k) }
+    claves.forEach((k) => localStorage.removeItem(k))
+  } catch { /* nada que borrar */ }
+}
 
 /** Foto que envió el estudiante y que aún no es la oficial (GET /mi/perfil). */
 export interface SolicitudFoto {
@@ -29,8 +57,11 @@ export interface MiPerfilEstudiante {
 export async function obtenerMiPerfil(): Promise<MiPerfilEstudiante> {
   try {
     const { data } = await api.get<MiPerfilEstudiante>('/mi/perfil')
+    guardarEnPortal('perfil', data)
     return data
   } catch (error: unknown) {
+    const guardado = isNetworkError(error) ? guardadoEnPortal<MiPerfilEstudiante>('perfil') : null
+    if (guardado) return guardado
     const err = error as { response?: { data?: { mensaje?: string } } }
     if (!err.response) throw new Error('No se pudo conectar con el servidor. Intenta más tarde.')
     throw new Error(err.response.data?.mensaje || 'No se pudo cargar tu perfil. Intenta más tarde.')
@@ -123,11 +154,21 @@ export class SinConexionError extends Error {
   }
 }
 
-export async function obtenerMisExamenes(): Promise<MiExamen[]> {
+/** Si el panel y la conexión en vivo los piden a la vez, comparten una sola petición. */
+let misExamenesEnCamino: Promise<MiExamen[]> | null = null
+export function obtenerMisExamenes(): Promise<MiExamen[]> {
+  misExamenesEnCamino ??= pedirMisExamenes().finally(() => { misExamenesEnCamino = null })
+  return misExamenesEnCamino
+}
+
+async function pedirMisExamenes(): Promise<MiExamen[]> {
   try {
     const { data } = await api.get<MiExamen[]>('/mi/examenes')
+    guardarEnPortal('examenes', data)
     return data
   } catch (error: unknown) {
+    const guardados = isNetworkError(error) ? guardadoEnPortal<MiExamen[]>('examenes') : null
+    if (guardados) return guardados
     throw errorDePanel(error, 'No se pudieron cargar tus exámenes. Intenta más tarde.')
   }
 }

@@ -584,7 +584,7 @@ class UsuarioListadoTests {
     @DisplayName("Importar usuarios registra las filas válidas e informa las demás")
     void importarRegistraFilasValidas() throws Exception {
         String csv = "nombre;apellidos;ci;email;rol\n"
-                + "Elena;Prado Villa;7123456;elena.prado@est.umss.edu;CONTROL\n"
+                + "Elena;Prado Villa;7123456;elena.prado@umss.edu;CONTROL\n"
                 + "Ana;Rojas Vidal;6512340;ana.rojas@umss.edu.bo;ADMIN\n";
         mockMvc.perform(multipart("/usuarios/importar")
                         .file(new MockMultipartFile("file", "usuarios.csv", "text/csv",
@@ -594,11 +594,11 @@ class UsuarioListadoTests {
                 .andExpect(jsonPath("$.ignorados").value(1))
                 .andExpect(jsonPath("$.errores[0]").value(org.hamcrest.Matchers.containsString("Fila 3")));
 
-        Usuario elena = leer("elena.prado@est.umss.edu");
+        Usuario elena = leer("elena.prado@umss.edu");
         Assertions.assertEquals("activo", elena.getEstado());
         String rol = transaction.execute(e -> entityManager
                 .createQuery("SELECT r.nombre FROM UsuarioRol ur JOIN ur.idRol r WHERE ur.idUsuario.email = :m", String.class)
-                .setParameter("m", "elena.prado@est.umss.edu")
+                .setParameter("m", "elena.prado@umss.edu")
                 .getSingleResult());
         Assertions.assertEquals("CONTROL", rol);
     }

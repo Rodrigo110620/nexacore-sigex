@@ -3,7 +3,8 @@ import { abrirMesaAyuda } from '../../utils/mesaAyuda';
 import { validateLoginEmail, buildLoginEmail } from '../../utils/validators';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { loginUser } from '../../services/authService';
+import { loginUser, LoginSinConexionError } from '../../services/authService';
+import { guardarCredencialSinConexion, recuperarSesionSinConexion } from '../../services/sesionSinConexion';
 import { useAuth } from '../../context/AuthContext';
 import LoginEmailField from '../../components/auth/LoginEmailField';
 
@@ -62,11 +63,24 @@ export default function Login__Sesion({ isMobile = false }: LoginSesionProps) {
         if (emailErr || passwordErr) return;
 
         setLoading(true);
+        const correo = buildLoginEmail(email);
         try {
-            const data = await loginUser({ email: buildLoginEmail(email), password });
+            const data = await loginUser({ email: correo, password });
             login(data.token, data.nombre, data.roles, data.permisos);
+            // Para poder volver a entrar en este dispositivo si luego se cae el servidor (solo control y docente).
+            void guardarCredencialSinConexion(correo, password, data);
             navigate('/dashboard', { replace: true });
         } catch (err: unknown) {
+            if (err instanceof LoginSinConexionError) {
+                const sesion = await recuperarSesionSinConexion(correo, password);
+                if (sesion) {
+                    login(sesion.token, sesion.nombre, sesion.roles, sesion.permisos, true);
+                    navigate('/dashboard', { replace: true });
+                    return;
+                }
+                setGeneralError('No se pudo conectar con el servidor. Sin conexión solo puede entrar quien ya inició sesión en este dispositivo en las últimas 12 horas, con la misma contraseña.');
+                return;
+            }
             const message = err instanceof Error ? err.message : 'Error inesperado. Intenta más tarde.';
             const credencialesInvalidas = message === 'El correo no está registrado' || message === 'La contraseña es incorrecta';
             setGeneralError(credencialesInvalidas ? 'Revisa tus credenciales e intenta de nuevo.' : message);

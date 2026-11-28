@@ -82,7 +82,15 @@ public class NormasExamenService {
     public record NormasDeEstudiante(List<String> generales, List<String> particulares) {}
 
     public NormasDeEstudiante leerParaEstudiante(Integer idExamen, Integer idEstudiante, String nombreCompleto) {
-        List<NormaExamen> activas = normaRepository.findByIdExamenAndActivaTrueOrderByIdAsc(idExamen);
+        return paraEstudiante(activas(idExamen), idEstudiante, nombreCompleto);
+    }
+
+    /** Normas activas del examen (para armar las de muchos estudiantes con una sola consulta). */
+    public List<NormaExamen> activas(Integer idExamen) {
+        return normaRepository.findByIdExamenAndActivaTrueOrderByIdAsc(idExamen);
+    }
+
+    public NormasDeEstudiante paraEstudiante(List<NormaExamen> activas, Integer idEstudiante, String nombreCompleto) {
         return new NormasDeEstudiante(
                 activas.stream().filter(n -> !n.esParticular()).map(NormaExamen::getTexto).toList(),
                 activas.stream()

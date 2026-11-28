@@ -35,4 +35,22 @@ describe('useEnVivo', () => {
     })
     expect(recargar).toHaveBeenCalledTimes(1)
   })
+
+  it('con ingresos casi seguidos recarga como máximo una vez cada 2,5 s y no se posterga sin fin', () => {
+    const recargar = vi.fn()
+    renderHook(() => useEnVivo((c) => c.idExamen === 7, recargar))
+    // Un ingreso cada 300 ms durante 10 s (más rápido que la espera de 400 ms).
+    act(() => {
+      for (let t = 0; t < 10_000; t += 300) {
+        emitirCambioLocal({ tipo: 'INGRESO', idExamen: 7, idEstudiante: t })
+        vi.advanceTimersByTime(300)
+      }
+    })
+    expect(recargar.mock.calls.length).toBeGreaterThanOrEqual(3)
+    expect(recargar.mock.calls.length).toBeLessThanOrEqual(5)
+    // El último cambio también llega a la pantalla.
+    const antes = recargar.mock.calls.length
+    act(() => { vi.advanceTimersByTime(3000) })
+    expect(recargar.mock.calls.length).toBe(antes + 1)
+  })
 })

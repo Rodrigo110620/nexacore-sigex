@@ -1,4 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
+import { marcarServidor } from './estadoConexion'
+import { isNetworkError } from '../utils/examFormUtils'
 
 /**
  * Instancia base de axios para todos los requests al backend.
@@ -36,8 +38,13 @@ api.interceptors.request.use((config) => {
 // usuarios donde el backend a veces tarda por SMTP), se muestra el error en el
 // componente en lugar de forzar un cierre de sesión.
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    marcarServidor(true)
+    return response
+  },
   (error) => {
+    // Cualquier respuesta del servidor (aunque sea 4xx) dice que está vivo; la falta de respuesta o un 502/503/504, que no.
+    marcarServidor(!isNetworkError(error))
     const status = error.response?.status
     const url = String(error.config?.url ?? '')
     const config = error.config as InternalAxiosRequestConfig & { _skipAutoLogout?: boolean }

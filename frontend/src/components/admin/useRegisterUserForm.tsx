@@ -13,7 +13,7 @@ import {
   validateNombre,
   validateApellidos,
   validateDocumento,
-  validateEmail,
+  validateStaffEmail,
   validateRol,
   sanitizeNombreInput,
 } from '../../utils/validators';
@@ -131,7 +131,7 @@ export function useRegisterUserForm(onSuccess?: () => void): UseRegisterUserForm
     if (field === 'nombre') error = validateNombre(value);
     if (field === 'apellidos') error = validateApellidos(value);
     if (field === 'documento') error = validateDocumento(value);
-    if (field === 'email') error = validateEmail(value);
+    if (field === 'email') error = validateStaffEmail(value);
     if (field === 'rol') error = validateRol(value);
 
     if (error) {
@@ -163,7 +163,7 @@ export function useRegisterUserForm(onSuccess?: () => void): UseRegisterUserForm
     const nombreError = validateNombre(form.nombre);
     const apellidosError = validateApellidos(form.apellidos);
     const documentoError = validateDocumento(form.documento);
-    const emailError = validateEmail(form.email);
+    const emailError = validateStaffEmail(form.email);
     if (nombreError) next.nombre = nombreError;
     if (apellidosError) next.apellidos = apellidosError;
     if (documentoError) next.documento = documentoError;

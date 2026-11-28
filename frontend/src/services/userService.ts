@@ -68,7 +68,7 @@ export async function importarUsuarios(file: File): Promise<ImportarUsuariosResp
 
 /** Plantilla vacía con las columnas de la importación y una fila de ejemplo. */
 export function descargarPlantillaUsuarios(): void {
-  const contenido = '\uFEFFnombre;apellidos;ci;email;rol;estado\nAna;Rojas Vidal;6512340;ana.rojas@est.umss.edu;CONTROL;activo\n'
+  const contenido = '\uFEFFnombre;apellidos;ci;email;rol;estado\nAna;Rojas Vidal;6512340;ana.rojas@umss.edu;CONTROL;activo\n'
   const url = URL.createObjectURL(new Blob([contenido], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url

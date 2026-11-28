@@ -7,7 +7,7 @@ import {
   type TipoIdentificacion,
 } from '../services/identificacionService'
 import { isNetworkError, isOffline } from '../utils/examFormUtils'
-import { estudianteControlGuardado } from '../services/controlOfflineService'
+import { estudianteControlGuardado, estudiantePorQrSinConexion } from '../services/controlOfflineService'
 
 export type BusquedaEstudiante =
   | { status: 'idle' }
@@ -21,6 +21,10 @@ const IDLE: BusquedaEstudiante = { status: 'idle' }
 export const SIN_CONEXION_IDENTIFICAR =
   'Sin conexión a Internet: no es posible identificar al estudiante. Verifica tu conexión y vuelve a presionar Buscar.'
 
+export const SIN_CONEXION_QR_TEMPORAL =
+  'Sin conexión no se puede validar el QR temporal del panel. Pide al estudiante el QR que le llegó por correo, o búscalo por su código SIS o C.I.'
+export const SIN_CONEXION_QR_DESCONOCIDO =
+  'Sin conexión: este QR no está entre los preparados en el dispositivo. Busca al estudiante por su código SIS o C.I.'
 export type ResultadoBusquedaQr = 'encontrado' | 'no_vinculado' | 'invalido' | 'error'
 
 /** Sin conexión → error propio; 404 → no_encontrado; cualquier otro fallo → error, con el mensaje del backend si lo trae. */
@@ -71,7 +75,17 @@ export default function useIdentificacion(idExamen: number) {
 
   const buscarQr = useCallback(async (contenido: string): Promise<ResultadoBusquedaQr> => {
     const id = ++ultimaBusqueda.current
-    if (isOffline()) { setBusqueda({ status: 'error', mensaje: SIN_CONEXION_IDENTIFICAR }); return 'error' }
+    // Sin servidor solo se reconoce el QR fijo (el del correo), con lo preparado en el dispositivo.
+    const desdeGuardado = async (): Promise<ResultadoBusquedaQr> => {
+      const encontrado = await estudiantePorQrSinConexion(idExamen, contenido)
+      if (id !== ultimaBusqueda.current) return 'error'
+      if (encontrado === 'temporal') { setBusqueda({ status: 'error', mensaje: SIN_CONEXION_QR_TEMPORAL }); return 'error' }
+      if (!encontrado) { setBusqueda({ status: 'error', mensaje: SIN_CONEXION_QR_DESCONOCIDO }); return 'error' }
+      const resultado = encontrado.estado === 'NO_VINCULADO' ? 'no_vinculado' : 'encontrado'
+      setBusqueda({ status: resultado, estudiante: encontrado })
+      return resultado
+    }
+    if (isOffline()) return desdeGuardado()
     setBusqueda({ status: 'loading' })
     try {
       const estudiante = await identificarQr(idExamen, contenido)
@@ -86,6 +100,7 @@ export default function useIdentificacion(idExamen: number) {
         setBusqueda({ status: 'qr_invalido' })
         return 'invalido'
       }
+      if (isNetworkError(error)) return desdeGuardado()
       // Un error del servidor podría repetir la credencial recibida: no mostrarlo en el flujo QR.
       setBusqueda(busquedaFallida(error, false))
       return 'error'

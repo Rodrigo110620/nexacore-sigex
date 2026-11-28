@@ -5,12 +5,18 @@ import type { EstudianteAsignado } from './controlExamenService'
 import {
   guardarContextoControl,
   guardarEstudianteControl,
+  guardarExamenSinConexion,
+  guardarQrsSinConexion,
   guardarTiposIncidencia,
 } from './controlOfflineService'
-import { guardarFotoOffline, limpiarFotosOffline } from './fotosOffline'
+import type { IngresoReciente } from './ingresosRecientesService'
+import type { ResumenEstudiantes } from './controlExamenService'
+import { etagFotoOffline, guardarFotoOffline, limpiarFotosOffline, renovarFotoOffline } from './fotosOffline'
 
 const TAMANO_PAGINA = 100
-const CONCURRENCIA_CONTEXTOS = 8
+const CONCURRENCIA_FOTOS = 8
+/** El servidor entrega hasta 50 ingresos por página. */
+const INGRESOS_POR_PAGINA = 50
 
 export interface PreparacionOfflineResultado {
   estudiantes: number
@@ -47,26 +53,44 @@ export async function prepararExamenSinConexion(idExamen: number): Promise<Prepa
   const { data: tipos } = await api.get<TipoIncidencia[]>('/control-ingresos/tipos-incidencia')
   guardarTiposIncidencia(tipos)
 
-  let contextos = 0
-  for (let inicio = 0; inicio < estudiantes.length; inicio += CONCURRENCIA_CONTEXTOS) {
-    const lote = estudiantes.slice(inicio, inicio + CONCURRENCIA_CONTEXTOS)
-    const resultados = await Promise.all(lote.map(async (estudiante) => {
-      const { data } = await api.get<ContextoControlIngreso>(`/control-ingresos/${estudiante.idEstudiante}/${idExamen}/contexto`)
-      guardarContextoControl(data)
-      return data
-    }))
-    contextos += resultados.length
+  // Para ver el examen sin servidor: la lista completa, los ingresos con su hora y el resumen.
+  const ingresos: IngresoReciente[] = []
+  for (let paginaIngresos = 0; ; paginaIngresos++) {
+    const { data } = await api.get<{ total: number; ingresos: IngresoReciente[] }>(`/examenes/${idExamen}/estudiantes/recientes`, {
+      params: { cantidad: INGRESOS_POR_PAGINA, pagina: paginaIngresos },
+    })
+    ingresos.push(...data.ingresos)
+    if (data.ingresos.length < INGRESOS_POR_PAGINA || ingresos.length >= data.total) break
   }
+  const resumen = await api.get<ResumenEstudiantes>(`/examenes/${idExamen}/estudiantes/resumen`).then((r) => r.data).catch(() => null)
+  guardarExamenSinConexion(idExamen, { estudiantes, ingresos, resumen, guardadoEn: Date.now() })
+  // QR fijos (los del correo) para reconocerlos sin servidor. Si falla (backend sin V67), el resto sigue igual.
+  await api.get<{ idEstudiante: number; hash: string }[]>(`/examenes/${idExamen}/estudiantes/qr-sin-conexion`)
+    .then((r) => guardarQrsSinConexion(idExamen, r.data))
+    .catch(() => undefined)
 
-  // Las fotos: si alguna falla, el resto se guarda igual (no detiene la preparación).
+  // Todas las fichas en una sola petición (antes, una por estudiante).
+  const { data: fichas } = await api.get<ContextoControlIngreso[]>(`/control-ingresos/examen/${idExamen}/contextos`)
+  fichas.forEach(guardarContextoControl)
+  const contextos = fichas.length
+
+  // Fotos: solo se baja la que falta o cambió (el servidor responde 304 si la guardada sigue vigente).
+  // Si alguna falla, el resto se guarda igual (no detiene la preparación).
   let fotos = 0
   const conFoto = estudiantes.filter((e) => e.fotoUrl)
-  for (let inicio = 0; inicio < conFoto.length; inicio += CONCURRENCIA_CONTEXTOS) {
-    const lote = conFoto.slice(inicio, inicio + CONCURRENCIA_CONTEXTOS)
+  for (let inicio = 0; inicio < conFoto.length; inicio += CONCURRENCIA_FOTOS) {
+    const lote = conFoto.slice(inicio, inicio + CONCURRENCIA_FOTOS)
     const guardadas = await Promise.all(lote.map(async (estudiante) => {
+      const url = estudiante.fotoUrl as string
       try {
-        const { data } = await api.get<Blob>(estudiante.fotoUrl as string, { responseType: 'blob' })
-        await guardarFotoOffline(estudiante.fotoUrl as string, data)
+        const etag = await etagFotoOffline(url)
+        const respuesta = await api.get<Blob>(url, {
+          responseType: 'blob',
+          headers: etag ? { 'If-None-Match': etag } : undefined,
+          validateStatus: (status) => status === 200 || status === 304,
+        })
+        if (respuesta.status === 304) await renovarFotoOffline(url)
+        else await guardarFotoOffline(url, respuesta.data, (respuesta.headers?.etag as string | undefined) ?? null)
         return 1
       } catch {
         return 0
@@ -104,6 +128,28 @@ export function marcarPreparado(idExamen: number, ms = Date.now()) {
   // Solo se guardan los de los últimos dos días.
   for (const [id, cuando] of Object.entries(preparados)) if (ms - cuando > 2 * 24 * 60 * 60 * 1000) delete preparados[id]
   try { localStorage.setItem(CLAVE_PREPARADOS, JSON.stringify(preparados)) } catch { /* sin espacio: se reintenta la próxima vez */ }
+}
+
+let preparandoUno: Promise<boolean> | null = null
+/**
+ * Al entrar al examen y cada pocos minutos mientras esté abierto: lo vuelve a descargar si pasaron más de 10 minutos
+ * desde la última vez (o nunca se preparó). Sin conexión no hace nada. Devuelve true si lo actualizó.
+ */
+export function prepararSiHaceFalta(idExamen: number, ahoraMs = Date.now()): Promise<boolean> {
+  if (preparandoUno) return preparandoUno
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return Promise.resolve(false)
+  const ultima = preparadoEn(idExamen)
+  if (ultima !== null && ahoraMs - ultima <= VIGENCIA_PREPARACION_MS) return Promise.resolve(false)
+  preparandoUno = prepararExamenSinConexion(idExamen)
+    .then(() => { marcarPreparado(idExamen); return true })
+    .catch(() => false)
+    .finally(() => { preparandoUno = null })
+  return preparandoUno
+}
+
+/** Al cerrar sesión. */
+export function olvidarPreparados() {
+  try { localStorage.removeItem(CLAVE_PREPARADOS) } catch { /* nada que borrar */ }
 }
 
 /**

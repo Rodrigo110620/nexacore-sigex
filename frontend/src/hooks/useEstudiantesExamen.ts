@@ -9,11 +9,12 @@ import {
   type ResumenEstudiantes,
 } from '../services/controlExamenService'
 import type { PageResponse } from '../types/userApi'
+import type { DatosSinConexion } from '../services/vistaSinConexion'
 
 interface Resultado {
   alcance: string
   numeroPagina: number
-  pagina?: PageResponse<EstudianteAsignado>
+  pagina?: PageResponse<EstudianteAsignado> & DatosSinConexion
   error?: string
   accesoDenegado?: boolean
 }
@@ -31,7 +32,7 @@ export default function useEstudiantesExamen(idExamen: number) {
   const [estado, setEstado] = useState<FiltroEstado>('TODOS')
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768 ? 3 : 5)
-  const [resumen, setResumen] = useState<ResumenEstudiantes>()
+  const [resumen, setResumen] = useState<ResumenEstudiantes & DatosSinConexion>()
   const [resultado, setResultado] = useState<Resultado>()
   /** Sube con cada cambio en vivo del examen: recarga resumen y lista sin volver a "cargando". */
   const [recarga, setRecarga] = useState(0)

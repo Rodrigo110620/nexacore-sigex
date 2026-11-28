@@ -1,4 +1,5 @@
 import api from './api'
+import { horaLocalDelDispositivo } from '../utils/horaDispositivo'
 import { esExpulsionConfirmada, normalizarMotivoExpulsion, validarMotivoExpulsion, type ExpulsionResponse } from './expulsionService'
 import { emitirCambioLocal } from './notificacionService'
 import type { AutorizarIngresoPayload, AutorizarIngresoResultado, ContextoControlIngreso, ExpulsarEstudiantePayload, RegistroControlIngreso, TipoIncidencia } from '../types/controlIngreso'
@@ -109,8 +110,10 @@ export async function registrarSalida(idEstudiante: number, idExamen: number): P
     data = (await api.post<{ fechaHoraSalida: string }>('/control-ingresos/salida', payload)).data
   } catch (error) {
     if (!isNetworkError(error)) throw error
-    encolarOperacionControl('SALIDA', payload)
-    data = { fechaHoraSalida: new Date().toISOString(), pendienteSincronizacion: true }
+    // Con la hora del dispositivo: al sincronizar tarde se guarda cuándo salió de verdad, no cuándo volvió la red.
+    const fechaHoraDispositivo = horaLocalDelDispositivo()
+    encolarOperacionControl('SALIDA', { ...payload, fechaHoraDispositivo })
+    data = { fechaHoraSalida: fechaHoraDispositivo, pendienteSincronizacion: true }
   }
   emitirCambioLocal({ tipo: 'INGRESO', idExamen, idEstudiante })
   return data

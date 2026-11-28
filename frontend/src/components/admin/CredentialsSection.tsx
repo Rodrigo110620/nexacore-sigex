@@ -77,7 +77,7 @@ export default function CredentialsSection({
         </div>
 
         <p className="hidden text-gray-600 text-xs sm:block">
-          Personal: @umss.edu (también se aceptan @umss.edu.bo y @est.umss.edu) · Máximo {FIELD_LIMITS.email.max} caracteres
+          Personal: @umss.edu o @umss.edu.bo (@est.umss.edu es solo para estudiantes) · Máximo {FIELD_LIMITS.email.max} caracteres
         </p>
       </div>
 

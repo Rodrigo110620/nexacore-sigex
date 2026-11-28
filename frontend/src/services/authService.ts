@@ -1,10 +1,14 @@
 import api from './api'
 import type { LoginRequest, AuthResponse } from '../types/auth'
+import { isNetworkError } from '../utils/examFormUtils'
 
 /**
  * Envía las credenciales al backend y retorna el JWT + datos del usuario.
  * Lanza error con mensaje legible si las credenciales son incorrectas (401).
  */
+/** El servidor no respondió (sin red, backend caído o colgado): el login puede intentar la sesión guardada. */
+export class LoginSinConexionError extends Error {}
+
 export async function loginUser(credentials: LoginRequest): Promise<AuthResponse> {
   try {
     const response = await api.post<AuthResponse>('/auth/login', credentials)
@@ -15,8 +19,8 @@ export async function loginUser(credentials: LoginRequest): Promise<AuthResponse
     }
 
     // Sin respuesta HTTP → backend apagado, proxy caído o sin red
-    if (!err.response) {
-      throw new Error('No se pudo conectar con el servidor. Intenta más tarde.')
+    if (!err.response || isNetworkError(error)) {
+      throw new LoginSinConexionError('No se pudo conectar con el servidor. Intenta más tarde.')
     }
 
     if (err.response.status === 401) {

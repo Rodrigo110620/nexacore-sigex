@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import IngresosRecientesCard from '../components/control/IngresosRecientesCard'
 import type { EstudianteAsignado } from '../services/controlExamenService'
 import { emitirCambioLocal } from '../services/notificacionService'
+import { MINIMO_ENTRE_RECARGAS_MS } from '../hooks/useEnVivo'
 import api from '../services/api'
 
 vi.mock('../services/api')
@@ -13,7 +14,8 @@ const botonAusentes = () => screen.getByRole('button', { name: /^Solo ausentes/ 
 const consultasAusentes = () => vi.mocked(api.get).mock.calls.filter(([url, c]) => url === ruta && (c?.params as { estado?: string })?.estado === 'AUSENTES').length
 const evento = async (tipo: string, idExamen: number | null) => act(async () => {
   emitirCambioLocal({ tipo, idExamen, idEstudiante: 6 })
-  await new Promise((resolve) => setTimeout(resolve, 450))
+  // useEnVivo recarga como máximo una vez cada MINIMO_ENTRE_RECARGAS_MS.
+  await new Promise((resolve) => setTimeout(resolve, MINIMO_ENTRE_RECARGAS_MS + 150))
 })
 
 beforeEach(() => {
