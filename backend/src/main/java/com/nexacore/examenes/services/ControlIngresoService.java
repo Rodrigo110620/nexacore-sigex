@@ -592,19 +592,30 @@ public class ControlIngresoService {
                 .orElseThrow(() -> new ControlIngresoException(
                         HttpStatus.NOT_FOUND,
                         "El estudiante no está asociado al examen seleccionado"));
-        var examen = asistencia.getExamen();
         var estudiante = asistencia.getEstudiante();
         String nombreCompleto = (estudiante.getNombre() + " " + estudiante.getApellidos()).trim();
         NormasExamenService.NormasDeEstudiante normas = normasExamenService.leerParaEstudiante(
                 idExamen, estudiante.getId(), nombreCompleto);
-        var fila = estudianteRepository.identificarPorCodigoSis(estudiante.getCodigoSis(), idExamen);
+        var fila = estudianteRepository.identificarPorCodigoSis(estudiante.getCodigoSis(), idExamen).orElse(null);
         // Aula donde está realmente asignado el estudiante (puede haber cambiado por reasignación).
+        String aulaIngreso = asistencia.getIdAmbienteIngreso() != null
+                ? ambienteRepository.findById(asistencia.getIdAmbienteIngreso()).map(Ambiente::getNombre).orElse(null)
+                : null;
+        boolean expulsado = expulsionRepository != null && sesionExamenService != null
+                && expulsionRepository.expulsadoEnSesionActual(idEstudiante, idExamen, sesionExamenService.ultimoCierre(idExamen));
+        return armarContexto(idExamen, asistencia, normas, fila, aulaIngreso, expulsado);
+    }
+
+    /** La ficha a partir de lo ya leído: la usan la consulta de un estudiante y la de todo el examen. */
+    private ContextoControlIngresoResponse armarContexto(Integer idExamen, AsistenciaExamen asistencia,
+            NormasExamenService.NormasDeEstudiante normas, com.nexacore.examenes.dto.EstudianteExamenFila fila,
+            String aulaIngreso, boolean expulsado) {
+        var examen = asistencia.getExamen();
+        var estudiante = asistencia.getEstudiante();
+        Integer idEstudiante = estudiante.getId();
+        String nombreCompleto = (estudiante.getNombre() + " " + estudiante.getApellidos()).trim();
         // Si aún no tiene aula de ingreso, se muestra el aula del examen como referencia.
-        String ambienteEstudiante = asistencia.getIdAmbienteIngreso() != null
-                ? ambienteRepository.findById(asistencia.getIdAmbienteIngreso())
-                        .map(Ambiente::getNombre)
-                        .orElse(examen.getAmbiente().getNombre())
-                : examen.getAmbiente().getNombre();
+        String ambienteEstudiante = aulaIngreso != null ? aulaIngreso : examen.getAmbiente().getNombre();
         return new ContextoControlIngresoResponse(
                 idEstudiante,
                 nombreCompleto,
@@ -622,26 +633,46 @@ public class ControlIngresoService {
                 asistencia.getMotivoInhabilitacion(),
                 asistencia.getFechaHoraIngreso() != null,
                 asistencia.getFechaHoraIngreso(),
-                fila.map(com.nexacore.examenes.dto.EstudianteExamenFila::carrera).orElse(null),
+                fila == null ? null : fila.carrera(),
                 estudiante.getCondicion(),
-                EstudianteService.fotoUrl(idEstudiante,
-                        fila.map(com.nexacore.examenes.dto.EstudianteExamenFila::tieneFoto).orElse(false)),
+                EstudianteService.fotoUrl(idEstudiante, fila != null && fila.tieneFoto()),
                 asistencia.getFechaHoraSalida(),
-                expulsionRepository != null && sesionExamenService != null
-                        && expulsionRepository.expulsadoEnSesionActual(idEstudiante, idExamen, sesionExamenService.ultimoCierre(idExamen)));
+                expulsado);
     }
 
     /**
      * Las fichas de todos los estudiantes del examen en una sola respuesta: el celular del control las guarda para
-     * trabajar sin conexión (antes pedía una por estudiante: 500 estudiantes eran 500 peticiones por celular).
+     * trabajar sin conexión (antes pedía una por estudiante). Con unas pocas consultas para todo el examen (normas,
+     * carreras y fotos, aulas y expulsiones), no unas seis por estudiante.
      */
     @Transactional(readOnly = true)
     public List<ContextoControlIngresoResponse> consultarContextosDelExamen(Integer idExamen) {
-        return asistenciaRepository.buscarPorIdExamen(idExamen).stream()
-                .map(a -> a.getId().getIdEstudiante())
-                .distinct()
-                .map(idEstudiante -> consultarContexto(idEstudiante, idExamen))
-                .toList();
+        List<AsistenciaExamen> asistencias = asistenciaRepository.buscarPorIdExamen(idExamen);
+        if (asistencias.isEmpty()) return List.of();
+        var normas = normasExamenService.activas(idExamen);
+        Map<Integer, com.nexacore.examenes.dto.EstudianteExamenFila> filas = new java.util.HashMap<>();
+        estudianteRepository.listarAsignadosAlExamen(idExamen, "TODOS", org.springframework.data.domain.Pageable.unpaged())
+                .forEach(f -> filas.put(f.idEstudiante(), f));
+        Map<Integer, String> aulas = new java.util.HashMap<>();
+        ambienteRepository.findAllById(asistencias.stream().map(AsistenciaExamen::getIdAmbienteIngreso)
+                        .filter(java.util.Objects::nonNull).distinct().toList())
+                .forEach(a -> aulas.put(a.getId(), a.getNombre()));
+        java.util.Set<Integer> expulsados = expulsionRepository == null || sesionExamenService == null ? java.util.Set.of()
+                : new java.util.HashSet<>(expulsionRepository.expulsadosDesde(idExamen,
+                        java.util.Objects.requireNonNullElse(sesionExamenService.ultimoCierre(idExamen),
+                                com.nexacore.examenes.repositories.ExpulsionRepository.DESDE_SIEMPRE)));
+        java.util.Set<Integer> vistos = new java.util.HashSet<>();
+        List<ContextoControlIngresoResponse> fichas = new java.util.ArrayList<>();
+        for (AsistenciaExamen a : asistencias) {
+            var estudiante = a.getEstudiante();
+            if (!vistos.add(estudiante.getId())) continue;
+            String nombre = (estudiante.getNombre() + " " + estudiante.getApellidos()).trim();
+            fichas.add(armarContexto(idExamen, a, normasExamenService.paraEstudiante(normas, estudiante.getId(), nombre),
+                    filas.get(estudiante.getId()),
+                    a.getIdAmbienteIngreso() == null ? null : aulas.get(a.getIdAmbienteIngreso()),
+                    expulsados.contains(estudiante.getId())));
+        }
+        return fichas;
     }
 
     @Transactional(readOnly = true)
