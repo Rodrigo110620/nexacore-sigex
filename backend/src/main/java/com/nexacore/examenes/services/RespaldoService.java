@@ -141,11 +141,48 @@ public class RespaldoService {
     @Scheduled(cron = "${app.respaldo.cron:0 0 3 * * *}", zone = "America/La_Paz")
     public void respaldoProgramado() {
         if (directorio == null || directorio.isBlank()) return;
+        // Con más de una instancia del backend, solo una hace el respaldo de la noche: candado de PostgreSQL que se
+        // mantiene en esta conexión mientras dura el respaldo. Si no se puede pedir (otra base), se respalda igual.
+        java.sql.Connection conexion = null;
+        try {
+            if (dataSource != null) {
+                conexion = dataSource.getConnection();
+                if (!tomarCandado(conexion)) {
+                    log.info("Respaldo automático: otra instancia lo está haciendo.");
+                    return;
+                }
+            }
+        } catch (java.sql.SQLException e) {
+            log.warn("No se pudo pedir el candado del respaldo; se hace igual: {}", e.getMessage());
+        }
         try {
             Path archivo = guardarEnDirectorio();
             log.info("Respaldo automático guardado: {}", archivo.getFileName());
         } catch (RuntimeException e) {
             log.error("No se pudo generar el respaldo automático: {}", e.getMessage());
+        } finally {
+            if (conexion != null) {
+                try (java.sql.Connection c = conexion; var st = c.prepareStatement("SELECT pg_advisory_unlock(?)")) {
+                    st.setLong(1, CANDADO_RESPALDO);
+                    st.execute();
+                } catch (java.sql.SQLException ignorada) { /* al cerrar la conexión también se suelta */ }
+            }
+        }
+    }
+
+    /** Número arbitrario y fijo del candado del respaldo nocturno. */
+    static final long CANDADO_RESPALDO = 0x5153_4745_5852_5350L;
+
+    /** Para el candado; por campo para no cambiar el constructor (null en pruebas sin base). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private javax.sql.DataSource dataSource;
+
+    static boolean tomarCandado(java.sql.Connection conexion) throws java.sql.SQLException {
+        try (var st = conexion.prepareStatement("SELECT pg_try_advisory_lock(?)")) {
+            st.setLong(1, CANDADO_RESPALDO);
+            try (var rs = st.executeQuery()) {
+                return rs.next() && rs.getBoolean(1);
+            }
         }
     }
 

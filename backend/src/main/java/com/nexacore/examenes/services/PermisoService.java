@@ -28,7 +28,13 @@ public class PermisoService {
         this.jdbc = jdbc;
     }
 
+    /**
+     * Al arrancar, al editar un rol y cada minuto: con más de una instancia del backend, un rol editado en otra
+     * también llega a esta (antes solo se veía al reiniciar).
+     */
     @PostConstruct
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "${app.permisos.recargar-ms:60000}",
+            initialDelayString = "${app.permisos.recargar-ms:60000}")
     public void recargar() {
         Map<String, Set<String>> mapa = new HashMap<>();
         try {
