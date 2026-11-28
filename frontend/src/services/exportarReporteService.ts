@@ -1,5 +1,5 @@
 import api from './api'
-import { guardarArchivo } from './descargas'
+import { guardarArchivo, type Archivo } from './descargas'
 import { reporteIntentos, type IntentoReporte } from './intentoIngresoService'
 import { listarExpulsionesExamen, listarExpulsionesTodas } from './expulsionService'
 import { listarExcepcionesNoHabilitado, listarExcepcionesTodas } from './excepcionNoHabilitadoService'
@@ -25,7 +25,7 @@ export interface FiltrosReporte {
   nombresExamen: Map<number, string>
 }
 
-interface Tabla { titulo: string; columnas: string[]; filas: string[][] }
+export interface Tabla { titulo: string; columnas: string[]; filas: string[][] }
 
 const TITULOS: Record<PestanaReporte, string> = {
   intentos: 'Intentos de ingreso incorrectos',
@@ -37,6 +37,9 @@ const TITULOS: Record<PestanaReporte, string> = {
   'ingresos-manual': 'Ingresos manuales',
   'uso-ambientes': 'Uso de ambientes',
 }
+
+/** Título de la pestaña («Expulsiones»), para la vista previa. */
+export const tituloReporte = (p: PestanaReporte) => TITULOS[p]
 
 const fh = (v?: string | null) => (v ? fechaHoraNumerica(v, true) : '')
 const desdeOk = (fecha: string | null | undefined, desde?: string) => !desde || (fecha ?? '') >= desde
@@ -109,36 +112,57 @@ async function tablaDe(pestana: PestanaReporte, f: FiltrosReporte): Promise<Tabl
 }
 
 /** Descarga la pestaña de Reportes en Excel o PDF, con los filtros que se ven en pantalla. Devuelve cuántas filas tenía. */
-export async function descargarReporte(pestana: PestanaReporte, formato: FormatoReporte, f: FiltrosReporte): Promise<number> {
-  const tabla = await tablaDe(pestana, f)
-  const filtros = [
-    `Examen: ${f.examen ?? 'Todos los exámenes'}`,
-    f.periodo && f.periodo !== 'Todo' ? `Periodo: ${f.periodo}` : '',
-    f.buscar.trim() ? `Búsqueda: «${f.buscar.trim()}»` : '',
-  ].filter(Boolean)
+const filtrosTexto = (f: FiltrosReporte) => [
+  `Examen: ${f.examen ?? 'Todos los exámenes'}`,
+  f.periodo && f.periodo !== 'Todo' ? `Periodo: ${f.periodo}` : '',
+  f.buscar.trim() ? `Búsqueda: «${f.buscar.trim()}»` : '',
+].filter(Boolean)
+
+const nombreDe = (headers: Record<string, unknown>, formato: FormatoReporte) =>
+  /filename="?([^";]+)"?/.exec(String(headers['content-disposition'] ?? ''))?.[1] ?? `reporte.${formato}`
+
+/** Las tablas del reporte (una pestaña o todo el grupo), con los filtros de la pantalla. Se piden una sola vez por vista previa. */
+export async function tablasDelReporte(pestanas: PestanaReporte[], f: FiltrosReporte): Promise<Tabla[]> {
+  const tablas: Tabla[] = []
+  for (const p of pestanas) tablas.push(await tablaDe(p, f))
+  return tablas
+}
+
+/** El archivo (PDF o Excel) armado en el servidor, sin guardarlo: la pantalla lo muestra antes de descargar. */
+export async function archivoDelReporte(tablas: Tabla[], formato: FormatoReporte, f: FiltrosReporte, tituloGrupo?: string): Promise<Archivo> {
+  if (tituloGrupo) {
+    const secciones = tablas.map((t) => ({ titulo: t.titulo, filtros: [], columnas: t.columnas, filas: t.filas.slice(0, 5000) }))
+    const { data, headers } = await api.post<Blob>(`/reportes/exportar-grupo.${formato}`, { titulo: tituloGrupo, filtros: filtrosTexto(f), secciones },
+      { responseType: 'blob', timeout: 2 * 60 * 1000 })
+    return { blob: data, nombre: nombreDe(headers, formato) }
+  }
+  const t = tablas[0]
   const { data, headers } = await api.post<Blob>(`/reportes/exportar.${formato}`,
-    { titulo: tabla.titulo, filtros, columnas: tabla.columnas, filas: tabla.filas.slice(0, 5000) },
+    { titulo: t.titulo, filtros: filtrosTexto(f), columnas: t.columnas, filas: t.filas.slice(0, 5000) },
     { responseType: 'blob', timeout: 2 * 60 * 1000 })
-  const nombre = /filename="?([^";]+)"?/.exec(String(headers['content-disposition'] ?? ''))?.[1] ?? `reporte.${formato}`
-  guardarArchivo({ blob: data, nombre })
-  return tabla.filas.length
+  return { blob: data, nombre: nombreDe(headers, formato) }
+}
+
+/** Las mismas filas en CSV, para la vista previa del Excel (en un grupo, una sección tras otra). */
+export function csvDelReporte(tablas: Tabla[]): Archivo {
+  const celda = (v: string) => `"${v.replace(/"/g, '""')}"`
+  const lineas = tablas.flatMap((t, i) => [
+    ...(tablas.length > 1 ? [(i ? '\n' : '') + celda(t.titulo)] : []),
+    t.columnas.map(celda).join(';'),
+    ...t.filas.map((fila) => fila.map(celda).join(';')),
+  ])
+  return { blob: new Blob([lineas.join('\n')], { type: 'text/csv' }), nombre: 'reporte.csv' }
+}
+
+export async function descargarReporte(pestana: PestanaReporte, formato: FormatoReporte, f: FiltrosReporte): Promise<number> {
+  const tablas = await tablasDelReporte([pestana], f)
+  guardarArchivo(await archivoDelReporte(tablas, formato, f))
+  return tablas[0].filas.length
 }
 
 /** Todo un grupo (p. ej. «Incidencias») en un solo archivo: en Excel una hoja por tipo; en PDF una sección por tipo. */
 export async function descargarGrupo(titulo: string, pestanas: PestanaReporte[], formato: FormatoReporte, f: FiltrosReporte): Promise<number> {
-  const secciones = []
-  for (const p of pestanas) {
-    const t = await tablaDe(p, f)
-    secciones.push({ titulo: t.titulo, filtros: [], columnas: t.columnas, filas: t.filas.slice(0, 5000) })
-  }
-  const filtros = [
-    `Examen: ${f.examen ?? 'Todos los exámenes'}`,
-    f.periodo && f.periodo !== 'Todo' ? `Periodo: ${f.periodo}` : '',
-    f.buscar.trim() ? `Búsqueda: «${f.buscar.trim()}»` : '',
-  ].filter(Boolean)
-  const { data, headers } = await api.post<Blob>(`/reportes/exportar-grupo.${formato}`, { titulo, filtros, secciones },
-    { responseType: 'blob', timeout: 2 * 60 * 1000 })
-  const nombre = /filename="?([^";]+)"?/.exec(String(headers['content-disposition'] ?? ''))?.[1] ?? `reporte.${formato}`
-  guardarArchivo({ blob: data, nombre })
-  return secciones.reduce((n, x) => n + x.filas.length, 0)
+  const tablas = await tablasDelReporte(pestanas, f)
+  guardarArchivo(await archivoDelReporte(tablas, formato, f, titulo))
+  return tablas.reduce((n, x) => n + Math.min(x.filas.length, 5000), 0)
 }

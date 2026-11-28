@@ -1,6 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Download, FileSpreadsheet, FileText, LoaderCircle } from 'lucide-react'
-import { descargarGrupo, descargarReporte, type FiltrosReporte, type FormatoReporte, type PestanaReporte } from '../../services/exportarReporteService'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ChevronDown, Download, FileSpreadsheet, FileText } from 'lucide-react'
+import {
+  archivoDelReporte, csvDelReporte, tablasDelReporte, tituloReporte,
+  type FiltrosReporte, type FormatoReporte, type PestanaReporte, type Tabla,
+} from '../../services/exportarReporteService'
+import VistaPreviaDescarga, { type FormatoDescarga } from '../ui/VistaPreviaDescarga'
+
+const FORMATOS: FormatoDescarga[] = ['pdf', 'xlsx']
+
+/** Lo que se previsualiza: los filtros quedan fijos al abrir y las filas se piden una sola vez para PDF, Excel y la tabla. */
+interface Previa { formato: FormatoReporte; titulo: string; tituloGrupo?: string; filtros: FiltrosReporte; tablas: Promise<Tabla[]> }
 
 /** «Descargar» de la pestaña de Reportes: Excel para trabajar los datos o PDF para presentarlos, con los filtros de la pantalla. */
 export default function DescargarReporte({ pestana, filtros, onError, grupo }: {
@@ -11,7 +20,7 @@ export default function DescargarReporte({ pestana, filtros, onError, grupo }: {
   grupo?: { texto: string; pestanas: PestanaReporte[] }
 }) {
   const [abierto, setAbierto] = useState(false)
-  const [descargando, setDescargando] = useState<FormatoReporte | null>(null)
+  const [previa, setPrevia] = useState<Previa | null>(null)
   const [todoElGrupo, setTodoElGrupo] = useState(false)
   const caja = useRef<HTMLDivElement>(null)
 
@@ -24,27 +33,39 @@ export default function DescargarReporte({ pestana, filtros, onError, grupo }: {
     return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', esc) }
   }, [abierto])
 
-  const descargar = async (formato: FormatoReporte, todoElGrupo = false) => {
+  // Antes de descargar se ve la vista previa (el PDF tal cual; el Excel, sus primeras filas), como en las demás descargas.
+  const descargar = (formato: FormatoReporte, todoElGrupo = false) => {
     setAbierto(false)
-    setDescargando(formato)
-    try {
-      if (todoElGrupo && grupo) await descargarGrupo(grupo.texto, grupo.pestanas, formato, filtros)
-      else await descargarReporte(pestana, formato, filtros)
-    } catch {
-      onError('No se pudo descargar el reporte. Revisa tu conexión e intenta de nuevo.')
-    } finally {
-      setDescargando(null)
-    }
+    const delGrupo = todoElGrupo && grupo ? grupo : null
+    setPrevia({
+      formato, filtros,
+      titulo: delGrupo ? `Reporte: ${delGrupo.texto}` : `Reporte: ${tituloReporte(pestana)}`,
+      tituloGrupo: delGrupo?.texto,
+      tablas: tablasDelReporte(delGrupo ? delGrupo.pestanas : [pestana], filtros),
+    })
   }
+  const obtener = useCallback(async (formato: FormatoDescarga) => {
+    if (!previa) throw new Error('Sin reporte')
+    return archivoDelReporte(await previa.tablas, formato as FormatoReporte, previa.filtros, previa.tituloGrupo)
+  }, [previa])
+  const obtenerCsv = useCallback(async () => {
+    if (!previa) throw new Error('Sin reporte')
+    return csvDelReporte(await previa.tablas)
+  }, [previa])
+  const cerrar = useCallback(() => setPrevia(null), [])
+  const mensajeError = useCallback(() => {
+    onError('No se pudo descargar el reporte. Revisa tu conexión e intenta de nuevo.')
+    return 'No se pudo preparar el reporte. Revisa tu conexión e intenta de nuevo.'
+  }, [onError])
 
   return (
     <div ref={caja} className="relative">
-      <button type="button" onClick={() => setAbierto((v) => !v)} disabled={descargando !== null} aria-haspopup="menu" aria-expanded={abierto}
+      <button type="button" onClick={() => setAbierto((v) => !v)} aria-haspopup="menu" aria-expanded={abierto}
         title="Descargar en Excel o PDF"
         className="inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-lg border border-[#B8CBEF] bg-white text-xs font-semibold text-[#0439D9] hover:bg-[#F1F6FF] disabled:opacity-60 sm:h-9 sm:w-auto sm:px-3">
-        {descargando ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : <Download size={14} aria-hidden="true" />}
+        <Download size={14} aria-hidden="true" />
         {/* En el celular solo el ícono: no le quita espacio a las pestañas. */}
-        <span className="sr-only sm:not-sr-only">{descargando ? 'Descargando…' : 'Descargar'}</span>
+        <span className="sr-only sm:not-sr-only">Descargar</span>
         <ChevronDown size={13} aria-hidden="true" className="hidden sm:block" />
       </button>
       {abierto && (
@@ -65,6 +86,8 @@ export default function DescargarReporte({ pestana, filtros, onError, grupo }: {
           </button>
         </div>
       )}
+      <VistaPreviaDescarga open={previa !== null} titulo={previa?.titulo ?? ''} formatos={FORMATOS} inicial={previa?.formato}
+        obtener={obtener} obtenerCsv={obtenerCsv} onClose={cerrar} mensajeError={mensajeError} />
     </div>
   )
 }
