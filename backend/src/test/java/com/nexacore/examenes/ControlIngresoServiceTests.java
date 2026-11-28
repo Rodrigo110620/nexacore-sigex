@@ -707,6 +707,48 @@ class ControlIngresoServiceTests {
     }
 
     @Test
+    void elIngresoHechoSinConexionDuranteElExamenSeAceptaAunqueLlegueDespuesDelCierre() {
+        horario("13:00", 120); // terminó a las 15:00; el servidor ya marca las 16:00
+        asistencia.getExamen().setIdAmbiente(5);
+        when(asistenciaRepository.autorizarConHoraDispositivo(10, 20, 5, 7, "Sin novedades",
+                LocalDateTime.parse("2026-09-25T13:05:00"))).thenReturn(1);
+        when(asistenciaRepository.obtenerFechaHoraIngreso(10, 20)).thenReturn(LocalDateTime.parse("2026-09-25T13:05:00"));
+        var request = new AutorizarIngresoRequest(10, 20, "Sin novedades", true, List.of(), List.of(), null,
+                "2026-09-25T13:05:00-04:00");
+
+        service.autorizar(request, "control@umss.edu.bo");
+
+        verify(asistenciaRepository).autorizarConHoraDispositivo(10, 20, 5, 7, "Sin novedades",
+                LocalDateTime.parse("2026-09-25T13:05:00"));
+    }
+
+    @Test
+    void laMarcacionHechaDespuesDelCierreSeRechazaAunqueTraigaLaHoraDelDispositivo() {
+        horario("13:00", 120);
+        var autorizar = new AutorizarIngresoRequest(10, 20, "Sin novedades", true, List.of(), List.of(), null,
+                "2026-09-25T15:10:00-04:00");
+        var denegar = new AutorizarIngresoRequest(10, 20, "Documento inválido", false, List.of(), List.of(), null,
+                "2026-09-25T15:10:00-04:00");
+
+        ControlIngresoException error = assertThrows(ControlIngresoException.class,
+                () -> service.autorizar(autorizar, "control@umss.edu.bo"));
+        assertTrue(error.getMessage().contains("ya terminó"));
+        assertThrows(ControlIngresoException.class, () -> service.denegar(denegar, "control@umss.edu.bo"));
+        verify(asistenciaRepository, never()).autorizarConHoraDispositivo(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void unRelojAdelantadoNoAbreElControlAntesDeTiempo() {
+        horario("17:00", 120); // abre a las 16:45; el servidor marca las 16:00
+        var request = new AutorizarIngresoRequest(10, 20, "Sin novedades", true, List.of(), List.of(), null,
+                "2026-09-25T17:10:00-04:00");
+
+        ControlIngresoException error = assertThrows(ControlIngresoException.class,
+                () -> service.autorizar(request, "control@umss.edu.bo"));
+        assertTrue(error.getMessage().contains("se habilita"));
+    }
+
+    @Test
     void noSeRegistranIngresosEnUnExamenCancelado() {
         horario("15:30", 120);
         asistencia.getExamen().setEstado("cancelado");

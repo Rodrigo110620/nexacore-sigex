@@ -76,8 +76,9 @@ public class QrEstudianteService {
         fila.setIdEstudiante(estudiante.getId());
         fila.setHashCredencial(hash(credencial));
         fila.setVersion(UUID.randomUUID()); fila.setRevocado(false); fila.setGeneradoEn(LocalDateTime.now());
-        repository.save(fila);
         String contenido = cifrarContenido(estudiante.getCodigoSis(), credencial);
+        fila.setHashContenido(hash(contenido));
+        repository.save(fila);
         return new QrGenerado(contenido, png(contenido));
     }
 
@@ -102,7 +103,7 @@ public class QrEstudianteService {
         return new QrTemporal(contenido, png(contenido), expiraEn);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public String validar(String contenido) {
         if (contenido == null) throw new IllegalArgumentException("El código QR es inválido");
         if (contenido.trim().startsWith(PREFIJO_TEMPORAL + ".")) {
@@ -116,7 +117,22 @@ public class QrEstudianteService {
                 .getCodigoSis();
         if (!MessageDigest.isEqual(sisRegistrado.getBytes(StandardCharsets.US_ASCII), datos[0].getBytes(StandardCharsets.US_ASCII)))
             throw new IllegalArgumentException("El código QR es inválido o fue alterado");
+        // QR enviado antes de V67: la primera lectura con conexión guarda su hash y desde ahí sirve sin servidor.
+        if (fila.getHashContenido() == null) {
+            fila.setHashContenido(hash(contenido.trim()));
+            repository.save(fila);
+        }
         return sisRegistrado;
+    }
+
+    /** Estudiante y hash de su QR fijo vigente, de los asociados al examen (para el control sin servidor). */
+    public record QrSinConexion(Integer idEstudiante, String hash) {}
+
+    @Transactional(readOnly = true)
+    public java.util.List<QrSinConexion> sinConexionDelExamen(Integer idExamen) {
+        return repository.vigentesDelExamen(idExamen).stream()
+                .map(q -> new QrSinConexion(q.getIdEstudiante(), q.getHashContenido()))
+                .toList();
     }
 
     private String validarTemporal(String contenido) {

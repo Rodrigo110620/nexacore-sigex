@@ -11,6 +11,11 @@ public record ReasignarAmbienteRequest(
         @Size(min = 10, max = 200, message = "El motivo debe tener entre 10 y 200 caracteres")
         String motivo,
         @Size(max = 65, message = "La observación no puede superar 65 caracteres")
-        String observacion
+        String observacion,
+        /** Hora del dispositivo cuando el traslado se hizo sin conexión y llega después (ISO con offset); opcional. */
+        String fechaHoraDispositivo
 ) {
+    public ReasignarAmbienteRequest(Integer idAmbienteDestino, String motivo, String observacion) {
+        this(idAmbienteDestino, motivo, observacion, null);
+    }
 }

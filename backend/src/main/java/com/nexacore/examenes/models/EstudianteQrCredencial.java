@@ -15,4 +15,6 @@ public class EstudianteQrCredencial {
     @Column(nullable = false) private UUID version;
     @Column(nullable = false) private boolean revocado;
     @Column(name = "generado_en", nullable = false) private LocalDateTime generadoEn;
+    /** SHA-256 del contenido del QR fijo (V67), para reconocerlo sin servidor; null en los enviados antes. */
+    @Column(name = "hash_contenido", length = 64) private String hashContenido;
 }

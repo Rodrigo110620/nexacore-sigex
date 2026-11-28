@@ -67,4 +67,50 @@ class QrEstudianteServiceTests {
         String qrAlterado = "SIGEX2." + Base64.getUrlEncoder().withoutPadding().encodeToString(alterado);
         assertThrows(IllegalArgumentException.class, () -> service.validar(qrAlterado));
     }
+
+    private static String sha256(String texto) throws Exception {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(texto.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    @org.junit.jupiter.api.Test
+    void elQrFijoGuardaElHashDeSuContenidoParaReconocerloSinServidor() throws Exception {
+        EstudianteQrCredencialRepository credenciales = mock(EstudianteQrCredencialRepository.class);
+        QrEstudianteService service = new QrEstudianteService(credenciales, mock(EstudianteRepository.class), "secreto-de-prueba-seguro-de-32-caracteres");
+        Estudiante estudiante = new Estudiante();
+        estudiante.setId(91);
+        estudiante.setCodigoSis("202401234");
+        AtomicReference<EstudianteQrCredencial> guardada = new AtomicReference<>();
+        when(credenciales.findById(91)).thenReturn(Optional.empty());
+        when(credenciales.save(any())).thenAnswer(invocation -> { guardada.set(invocation.getArgument(0)); return invocation.getArgument(0); });
+
+        QrEstudianteService.QrGenerado qr = service.regenerar(estudiante);
+
+        assertEquals(sha256(qr.contenido()), guardada.get().getHashContenido());
+        when(credenciales.vigentesDelExamen(20)).thenReturn(java.util.List.of(guardada.get()));
+        assertEquals(java.util.List.of(new QrEstudianteService.QrSinConexion(91, sha256(qr.contenido()))),
+                service.sinConexionDelExamen(20));
+    }
+
+    @org.junit.jupiter.api.Test
+    void unQrEnviadoAntesDeV67GuardaSuHashLaPrimeraVezQueSeEscaneaConConexion() throws Exception {
+        EstudianteQrCredencialRepository credenciales = mock(EstudianteQrCredencialRepository.class);
+        EstudianteRepository estudiantes = mock(EstudianteRepository.class);
+        QrEstudianteService service = new QrEstudianteService(credenciales, estudiantes, "secreto-de-prueba-seguro-de-32-caracteres");
+        Estudiante estudiante = new Estudiante();
+        estudiante.setId(91);
+        estudiante.setCodigoSis("202401234");
+        AtomicReference<EstudianteQrCredencial> guardada = new AtomicReference<>();
+        when(credenciales.findById(91)).thenReturn(Optional.empty());
+        when(credenciales.save(any())).thenAnswer(invocation -> { guardada.set(invocation.getArgument(0)); return invocation.getArgument(0); });
+        when(credenciales.findByHashCredencialAndRevocadoFalse(any())).thenAnswer(invocation ->
+                Optional.ofNullable(guardada.get()).filter(f -> f.getHashCredencial().equals(invocation.getArgument(0))));
+        when(estudiantes.findById(91)).thenReturn(Optional.of(estudiante));
+        String contenido = service.regenerar(estudiante).contenido();
+        guardada.get().setHashContenido(null); // como una credencial creada antes de la migración
+
+        assertEquals("202401234", service.validar(" " + contenido + " "));
+
+        assertEquals(sha256(contenido), guardada.get().getHashContenido());
+    }
 }
