@@ -29,4 +29,5 @@ USER sigex
 EXPOSE 8080
 # Heap: como máximo el 60 % del límite de memoria del contenedor (docker-compose.yml);
 # el resto lo necesita la JVM fuera del heap (metaspace, hilos, GC).
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-jar", "/app/app.jar"]
+# Sin memoria, se cierra y el contenedor se reinicia (restart: unless-stopped) en vez de quedar colgado dando errores.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/app.jar"]

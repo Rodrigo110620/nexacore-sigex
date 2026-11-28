@@ -12,6 +12,7 @@ import {
   quitarNotificacion,
   type Notificacion,
 } from '../../services/notificacionService'
+import usePantallaVisible from '../../hooks/usePantallaVisible'
 import { enlaceNotificacion } from '../../utils/incidencias'
 
 const ETIQUETA: Record<string, string> = {
@@ -48,6 +49,8 @@ interface Props {
  * con un aviso emergente y el contador de no leídas. ADMIN y CONTROL ven todos; el DOCENTE, los
  * de sus exámenes.
  */
+const OCULTA_ANTES_DE_CORTAR_MS = 5 * 60 * 1000
+
 export default function CampanaNotificaciones({ compacta = false }: Props) {
   const navigate = useNavigate()
   const [lista, setLista] = useState<Notificacion[]>([])
@@ -59,7 +62,17 @@ export default function CampanaNotificaciones({ compacta = false }: Props) {
     listarNotificaciones().then(setLista).catch(() => undefined)
   }, [])
 
+  // Pestaña oculta más de 5 min (olvidada o celular bloqueado): se libera la conexión en vivo; al volver se reabre y
+  // recarga lo que cambió. Un cambio corto de pestaña no la corta.
+  const visible = usePantallaVisible(OCULTA_ANTES_DE_CORTAR_MS)
+  const vioAntes = useRef(visible)
   useEffect(() => {
+    if (visible && !vioAntes.current) emitirCambioLocal({ tipo: 'RECONECTADO', idExamen: null, idEstudiante: null })
+    vioAntes.current = visible
+  }, [visible])
+
+  useEffect(() => {
+    if (!visible) return
     cargar()
     return escucharNotificaciones(
       (n) => {
@@ -75,7 +88,7 @@ export default function CampanaNotificaciones({ compacta = false }: Props) {
       },
       emitirCambioLocal,
     )
-  }, [cargar])
+  }, [cargar, visible])
 
   useEffect(() => {
     if (!emergente) return

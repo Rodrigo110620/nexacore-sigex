@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { EVENTO_NOTIFICACION, emitirCambioLocal, escucharEventos } from '../../services/notificacionService'
 import { obtenerMisExamenes } from '../../services/panelEstudianteService'
+import usePantallaVisible from '../../hooks/usePantallaVisible'
 
 /** Sin examen hoy, el portal se actualiza así de seguido mientras está a la vista (en vez de una conexión abierta). */
 export const ACTUALIZAR_SIN_EXAMEN_MS = 2 * 60 * 1000
@@ -12,16 +13,6 @@ const hoyLocal = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 const recargarTodo = () => emitirCambioLocal({ tipo: 'RECONECTADO', idExamen: null, idEstudiante: null })
-
-function usePantallaVisible() {
-  const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState !== 'hidden')
-  useEffect(() => {
-    const cambio = () => setVisible(document.visibilityState !== 'hidden')
-    document.addEventListener('visibilitychange', cambio)
-    return () => document.removeEventListener('visibilitychange', cambio)
-  }, [])
-  return visible
-}
 
 /**
  * Conexión en vivo del estudiante (GET /mi/eventos): avisa a su panel cuando cambia algo suyo
