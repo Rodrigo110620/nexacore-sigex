@@ -63,6 +63,8 @@ export default defineConfig(({ command, mode, isPreview }) => {
             if (!id.includes('node_modules') || id.includes('qr-scanner-worker')) return undefined
             // El detector de rostro (CTA-02) solo se descarga al activar la cámara.
             if (id.includes('@mediapipe')) return undefined
+            // El visor de PDF (vista previa del acta) solo se descarga al usarlo, no al abrir la app.
+            if (id.includes('pdfjs-dist')) return 'pdf'
             if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) {
               return 'react'
             }
