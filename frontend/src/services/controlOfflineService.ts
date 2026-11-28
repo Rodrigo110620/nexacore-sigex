@@ -2,7 +2,11 @@ import api from './api'
 import type { AutorizarIngresoPayload, ContextoControlIngreso, ExpulsarEstudiantePayload, TipoIncidencia } from '../types/controlIngreso'
 import type { EstudianteIdentificado, TipoIdentificacion } from './identificacionService'
 import type { ExamenDto } from './examenService'
+import type { EstudianteAsignado, ResumenEstudiantes } from './controlExamenService'
+import type { IngresoReciente } from './ingresosRecientesService'
 import { isNetworkError } from '../utils/examFormUtils'
+import { horaLocalDelDispositivo } from '../utils/horaDispositivo'
+import { sha256Hex } from '../utils/sha256'
 
 const VERSION = 1
 const EVENTO = 'sigex-control-offline-change'
@@ -15,6 +19,15 @@ interface ReasignarOfflinePayload {
   idAmbienteDestino: number
   motivo: string
   observacion?: string
+  fechaHoraDispositivo?: string
+}
+
+/** Lo que se ve del examen sin servidor: la lista completa, los ingresos con su hora y el resumen. */
+export interface ExamenSinConexion {
+  estudiantes: EstudianteAsignado[]
+  ingresos: IngresoReciente[]
+  resumen: ResumenEstudiantes | null
+  guardadoEn: number
 }
 export type PayloadOperacionControl = AutorizarIngresoPayload | ExpulsarEstudiantePayload | ReasignarOfflinePayload | { idEstudiante: number; idExamen: number }
 export interface OperacionControlPendiente {
@@ -34,9 +47,13 @@ interface AlmacenControl {
   estudiantes: Record<string, EstudianteIdentificado>
   tiposIncidencia: TipoIncidencia[]
   examenes: ExamenDto[]
+  /** Opcional: los almacenes guardados antes de existir no lo traen (no se sube VERSION para no perder pendientes). */
+  vistas?: Record<string, ExamenSinConexion>
+  /** Por examen: hash del QR fijo (el del correo) → idEstudiante (V67). */
+  qrs?: Record<string, Record<string, number>>
 }
 
-const vacio = (): AlmacenControl => ({ version: VERSION, operaciones: [], contextos: {}, estudiantes: {}, tiposIncidencia: [], examenes: [] })
+const vacio = (): AlmacenControl => ({ version: VERSION, operaciones: [], contextos: {}, estudiantes: {}, tiposIncidencia: [], examenes: [], vistas: {}, qrs: {} })
 
 function cuentaActual(): string {
   const token = localStorage.getItem('token')
@@ -54,8 +71,39 @@ function leer(): AlmacenControl {
     return dato?.version === VERSION ? dato : vacio()
   } catch { return vacio() }
 }
+/** No cupo en el almacenamiento del navegador ni liberando lo preparado (las marcaciones pendientes nunca se borran). */
+export class AlmacenLlenoError extends Error {
+  constructor() { super('El dispositivo no tiene espacio para guardar el examen sin conexión.'); this.name = 'AlmacenLlenoError' }
+}
+
+/**
+ * Libera lo del examen preparado hace más tiempo (lista, fichas, búsquedas y QR). Devuelve false si ya no queda nada
+ * que se pueda borrar.
+ */
+function liberarEspacio(dato: AlmacenControl): boolean {
+  const vistas = Object.entries(dato.vistas ?? {}).sort(([, a], [, b]) => a.guardadoEn - b.guardadoEn)
+  const sinVista = (id: string) => !dato.vistas?.[id]
+  const delExamen = (k: string) => k.split(':')[0]
+  const idsConDatos = [...new Set([...Object.keys(dato.contextos), ...Object.keys(dato.estudiantes)].map(delExamen))]
+  // Primero el examen preparado hace más tiempo; al final, lo que quedó a medias (puede ser el que se prepara ahora).
+  const id = vistas[0]?.[0] ?? idsConDatos.find(sinVista)
+  if (id == null) return false
+  if (dato.vistas) delete dato.vistas[id]
+  if (dato.qrs) delete dato.qrs[id]
+  for (const k of Object.keys(dato.contextos)) if (delExamen(k) === id) delete dato.contextos[k]
+  for (const k of Object.keys(dato.estudiantes)) if (delExamen(k) === id) delete dato.estudiantes[k]
+  return true
+}
+
 function guardar(dato: AlmacenControl) {
-  localStorage.setItem(clave(), JSON.stringify(dato))
+  for (;;) {
+    try {
+      localStorage.setItem(clave(), JSON.stringify(dato))
+      break
+    } catch {
+      if (!liberarEspacio(dato)) throw new AlmacenLlenoError()
+    }
+  }
   window.dispatchEvent(new CustomEvent(EVENTO))
 }
 const llaveContexto = (idEstudiante: number, idExamen: number) => `${idExamen}:${idEstudiante}`
@@ -81,6 +129,58 @@ export function estudianteControlGuardado(idExamen: number, tipo: TipoIdentifica
 }
 export function guardarExamenesControl(examenes: ExamenDto[]) { const dato = leer(); dato.examenes = examenes; guardar(dato) }
 export function examenesControlGuardados() { return leer().examenes }
+
+export function guardarExamenSinConexion(idExamen: number, vista: ExamenSinConexion) {
+  const dato = leer(); dato.vistas = { ...(dato.vistas ?? {}), [String(idExamen)]: vista }; guardar(dato)
+}
+export function examenSinConexion(idExamen: number): ExamenSinConexion | null {
+  return leer().vistas?.[String(idExamen)] ?? null
+}
+
+export function guardarQrsSinConexion(idExamen: number, qrs: { idEstudiante: number; hash: string }[]) {
+  const dato = leer()
+  dato.qrs = { ...(dato.qrs ?? {}), [String(idExamen)]: Object.fromEntries(qrs.map((q) => [q.hash.toLowerCase(), q.idEstudiante])) }
+  guardar(dato)
+}
+
+/** Prefijos del contenido de los QR de SIGEX (QrEstudianteService). */
+export const PREFIJO_QR_FIJO = 'SIGEX2.'
+export const PREFIJO_QR_TEMPORAL = 'SIGEX3.'
+
+/**
+ * Reconoce sin servidor el QR fijo (el del correo): compara su hash con los guardados al preparar el examen y devuelve
+ * la ficha guardada del estudiante. 'temporal' si es el QR de 60 s del panel (ese solo lo valida el servidor).
+ */
+export async function estudiantePorQrSinConexion(idExamen: number, contenido: string): Promise<EstudianteIdentificado | 'temporal' | null> {
+  const texto = contenido.trim()
+  if (texto.startsWith(PREFIJO_QR_TEMPORAL)) return 'temporal'
+  if (!texto.startsWith(PREFIJO_QR_FIJO)) return null
+  const idEstudiante = leer().qrs?.[String(idExamen)]?.[await sha256Hex(texto)]
+  if (idEstudiante == null) return null
+  const codigoSis = examenSinConexion(idExamen)?.estudiantes.find((e) => e.idEstudiante === idEstudiante)?.codigoSis
+  return codigoSis ? estudianteControlGuardado(idExamen, 'codigo', codigoSis) : null
+}
+
+/**
+ * Al cerrar sesión: borra del dispositivo los datos de los estudiantes (fichas, listas, exámenes) de todas las cuentas,
+ * pero conserva las marcaciones que aún no llegaron al servidor: se envían cuando esa cuenta vuelva a entrar.
+ */
+export function borrarDatosSinConexion() {
+  try {
+    const claves: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k?.startsWith(`${prefijo}:`)) claves.push(k)
+    }
+    for (const k of claves) {
+      let operaciones: OperacionControlPendiente[] = []
+      try { operaciones = (JSON.parse(localStorage.getItem(k) ?? 'null') as AlmacenControl | null)?.operaciones ?? [] } catch { /* dañado: se borra */ }
+      if (operaciones.length) localStorage.setItem(k, JSON.stringify({ ...vacio(), operaciones }))
+      else localStorage.removeItem(k)
+    }
+  } catch { /* sin acceso a localStorage: no hay nada que borrar */ }
+  window.dispatchEvent(new CustomEvent(EVENTO))
+}
 
 export function encolarOperacionControl(tipo: TipoOperacionControl, payload: PayloadOperacionControl) {
   const dato = leer()
@@ -109,6 +209,8 @@ function solicitudOperacion(operacion: OperacionControlPendiente) {
         idAmbienteDestino: reasignacion.idAmbienteDestino,
         motivo: reasignacion.motivo,
         observacion: reasignacion.observacion,
+        // Las pendientes de antes de este cambio no la traen: sirve la hora en que se guardaron.
+        fechaHoraDispositivo: reasignacion.fechaHoraDispositivo ?? horaLocalDelDispositivo(new Date(operacion.creadaEn)),
       })
     }
   }

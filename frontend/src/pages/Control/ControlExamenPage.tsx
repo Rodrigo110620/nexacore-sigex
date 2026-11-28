@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Building2, DoorOpen, ScanLine, TriangleAlert, Download, CalendarDays, Clock, User, Lock, CloudDownload, CheckCircle2 } from 'lucide-react'
+import { ArrowRight, Building2, DoorOpen, ScanLine, TriangleAlert, Download, CalendarDays, Clock, User, Lock, CloudDownload, CloudOff, CheckCircle2 } from 'lucide-react'
 import PanelLayout from '../../components/layout/PanelLayout'
 import MobileBottomNav from '../../components/navigation/MobileBottomNav'
 import ResumenExamenCards from '../../components/control/ResumenExamenCards'
@@ -15,8 +15,29 @@ import VistaPreviaExamen from '../../components/examenes/VistaPreviaExamen'
 import IngresosRecientesCard from '../../components/control/IngresosRecientesCard'
 import { listarEstudiantesExamen, type OcupacionAula } from '../../services/controlExamenService'
 import { addMinutes, formatFecha, horaCorta, materiaYGrupo } from '../../utils/examenFormat'
-import { marcarPreparado, prepararExamenSinConexion } from '../../services/controlOfflinePreparationService'
+import { marcarPreparado, preparadoEn, prepararExamenSinConexion, prepararSiHaceFalta } from '../../services/controlOfflinePreparationService'
 import { miAsignacion } from '../../services/personalControlService'
+import { AlmacenLlenoError } from '../../services/controlOfflineService'
+
+const PREPARAR_CADA_MS = 5 * 60 * 1000
+
+/** «hace un momento», «hace 3 min», «a las 08:40». */
+function haceCuanto(ms: number, ahoraMs: number): string {
+  const minutos = Math.floor(Math.max(0, ahoraMs - ms) / 60_000)
+  if (minutos < 1) return 'hace un momento'
+  if (minutos < 60) return `hace ${minutos} min`
+  return `a las ${new Date(ms).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false })}`
+}
+
+/** Con su propio reloj (hora del dispositivo, como la de la preparación): así no re-renderiza toda la página. */
+function HaceCuanto({ ms }: { ms: number }) {
+  const [ahoraMs, setAhoraMs] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setAhoraMs(Date.now()), 30_000)
+    return () => window.clearInterval(id)
+  }, [])
+  return <>{haceCuanto(ms, ahoraMs)}</>
+}
 
 export default function ControlExamenPage() {
   const idExamen = Number(useParams().idExamen)
@@ -50,6 +71,20 @@ export default function ControlExamenPage() {
     return () => { vigente = false }
   }, [idExamen, idValido])
   const [preparacionOffline, setPreparacionOffline] = useState<string | null>(null)
+  // Se prepara solo: al entrar y cada 5 minutos se vuelve a descargar si lo guardado tiene más de 10 minutos.
+  const [ultimaPreparacion, setUltimaPreparacion] = useState<number | null>(() => (idValido ? preparadoEn(idExamen) : null))
+  useEffect(() => {
+    if (!idValido) return
+    let vigente = true
+    const revisar = () => {
+      void prepararSiHaceFalta(idExamen).then(() => { if (vigente) setUltimaPreparacion(preparadoEn(idExamen)) })
+    }
+    revisar()
+    const intervalo = window.setInterval(revisar, PREPARAR_CADA_MS)
+    window.addEventListener('online', revisar)
+    return () => { vigente = false; window.clearInterval(intervalo); window.removeEventListener('online', revisar) }
+  }, [idExamen, idValido])
+  const sinConexionDesde = datos.pagina?.sinConexionDesde ?? datos.resumen?.sinConexionDesde
   const prepararOffline = async () => {
     if (!idValido || preparandoOffline) return
     setPreparandoOffline(true)
@@ -57,10 +92,13 @@ export default function ControlExamenPage() {
     try {
       const resultado = await prepararExamenSinConexion(idExamen)
       marcarPreparado(idExamen)
+      setUltimaPreparacion(preparadoEn(idExamen))
       setPreparacionOffline(`Listo para trabajar sin conexión: ${resultado.estudiantes} estudiantes, sus fichas y ${resultado.fotos} ${resultado.fotos === 1 ? 'foto quedaron guardadas' : 'fotos quedaron guardadas'} en este dispositivo.`)
     } catch (err) {
       const r = (err as { response?: { status?: number; data?: { mensaje?: string } } }).response
-      setPreparacionOffline(!r
+      setPreparacionOffline(err instanceof AlmacenLlenoError
+        ? 'No se pudo guardar el examen sin conexión: el dispositivo no tiene espacio. Libera espacio en el navegador e inténtalo de nuevo.'
+        : !r
         ? 'No se pudo completar la preparación: no hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.'
         : r.status === 401 || r.status === 403
           ? 'No se pudo completar la preparación: tu cuenta no tiene acceso al control de este examen.'
@@ -216,13 +254,19 @@ export default function ControlExamenPage() {
 
         <section className="flex flex-col gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-[#23406f] sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-semibold">Preparación para una caída de Internet</p>
-            <p className="mt-0.5">Descarga previamente los estudiantes, sus fichas y las incidencias de este examen.</p>
+            <p className="flex items-center gap-1.5 font-semibold">
+              {sinConexionDesde != null
+                ? <><CloudOff size={14} aria-hidden="true" /> Sin conexión: mostrando lo guardado <HaceCuanto ms={sinConexionDesde} /></>
+                : ultimaPreparacion != null
+                  ? <><CheckCircle2 size={14} className="text-green-700" aria-hidden="true" /> Listo sin conexión · actualizado <HaceCuanto ms={ultimaPreparacion} /></>
+                  : 'Preparando para trabajar sin conexión…'}
+            </p>
+            <p className="mt-0.5">Los estudiantes, sus fichas, fotos e ingresos se guardan solos en este dispositivo y se actualizan cada pocos minutos. Si se cae el servidor o el internet, sigues registrando y se envía al volver.</p>
           </div>
           <button type="button" onClick={() => void prepararOffline()} disabled={!idValido || preparandoOffline}
             className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#0439D9] px-4 py-2 font-semibold text-white disabled:opacity-60">
             <CloudDownload size={16} aria-hidden="true" />
-            {preparandoOffline ? 'Preparando…' : 'Preparar sin conexión'}
+            {preparandoOffline ? 'Actualizando…' : 'Actualizar ahora'}
           </button>
         </section>
         {preparacionOffline && <p role="status" className={`flex items-start gap-2 rounded-lg border p-3 text-xs font-semibold ${preparacionOffline.startsWith('Listo') ? 'border-green-300 bg-green-50 text-green-800' : 'border-red-300 bg-red-50 text-red-800'}`}>

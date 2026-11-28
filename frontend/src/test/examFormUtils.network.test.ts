@@ -18,4 +18,9 @@ describe('isNetworkError', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
     expect(isNetworkError({ response: { status } })).toBe(true)
   })
+
+  it.each(['ECONNABORTED', 'ETIMEDOUT'])('un servidor colgado (%s, sin respuesta) cuenta como pérdida de conexión', (code) => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    expect(isNetworkError({ code, message: 'timeout of 12000ms exceeded' })).toBe(true)
+  })
 })

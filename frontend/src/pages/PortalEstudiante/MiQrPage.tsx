@@ -132,6 +132,7 @@ export default function MiQrPage() {
                     <WifiOff size={44} aria-hidden="true" />
                     <p className="font-semibold">Sin conexión a Internet</p>
                     <p className="text-xs">Tu QR se genera en el momento y dura 60 segundos: necesitas conexión para mostrarlo.</p>
+                    <p className="text-xs font-semibold">Sin conexión, muestra en la puerta el QR que te llegó a tu correo institucional: el control lo reconoce igual.</p>
                     <button type="button" onClick={() => void pedirQr()} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-[#0439D9]">
                       <RotateCw size={14} aria-hidden="true" /> Reintentar
                     </button>

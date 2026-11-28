@@ -28,6 +28,7 @@ import useTiempoExamen from '../../hooks/useTiempoExamen'
 import { aperturaControl, controlSinAbrir, MINUTOS_APERTURA_CONTROL } from '../../utils/tiempoExamen'
 import { fechaHoraNumerica } from '../../utils/examenFormat'
 import { encolarOperacionControl } from '../../services/controlOfflineService'
+import { horaLocalDelDispositivo } from '../../utils/horaDispositivo'
 
 const VERIFICACION = 'Identidad biométrica cotejada / Carnet físico verificado'
 const MAX_DETALLE_DENEGACION = 100
@@ -39,16 +40,6 @@ const ETIQUETA_INCIDENCIA: Record<string, string> = {
   OTRA_INCIDENCIA: 'Otra incidencia',
 }
 const SIN_CONEXION_GUARDADO = 'La marcación quedó guardada en este dispositivo y se enviará automáticamente cuando vuelva Internet.'
-
-/** ISO local con offset: no usar toISOString(), que convierte la hora visible del dispositivo a UTC. */
-function horaLocalDelDispositivo() {
-  const ahora = new Date()
-  const minutos = -ahora.getTimezoneOffset()
-  const signo = minutos >= 0 ? '+' : '-'
-  const absoluto = Math.abs(minutos)
-  const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60_000).toISOString().slice(0, 19)
-  return `${local}${signo}${String(Math.floor(absoluto / 60)).padStart(2, '0')}:${String(absoluto % 60).padStart(2, '0')}`
-}
 
 /** Mensaje del backend (p. ej. una validación 400), o null si no trae uno. */
 function mensajeDelServidor(err: unknown): string | null {
@@ -129,7 +120,8 @@ export default function ControlIngresoPage() {
   const [aviso, setAviso] = useState<Resultado | null>(null)
   const [reportarFotoOpen, setReportarFotoOpen] = useState(false)
   // Al terminar el examen se bloquean los ingresos (el backend también lo impide).
-  const tiempoExamen = useTiempoExamen(ctx ? { fecha: ctx.fecha, horaInicio: ctx.horaInicio, duracionMinutos: ctx.duracionMinutos } : null)
+  // Solo hace falta saber a tiempo si abrió o cerró el control: cada 5 s (cada segundo re-renderizaba todo el formulario).
+  const tiempoExamen = useTiempoExamen(ctx ? { fecha: ctx.fecha, horaInicio: ctx.horaInicio, duracionMinutos: ctx.duracionMinutos } : null, 5_000)
   const examenTerminado = tiempoExamen?.fase === 'finalizado'
   // No se registra el ingreso días antes: el control abre 15 minutos antes del inicio.
   const controlCerrado = controlSinAbrir(tiempoExamen)

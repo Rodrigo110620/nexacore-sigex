@@ -6,7 +6,9 @@ import IdentificacionPage from '../pages/Control/IdentificacionPage'
 import { identificarEstudiante, identificarQr } from '../services/identificacionService'
 import { MENSAJE_SIN_CAMARA, MENSAJE_SIN_HTTPS, MENSAJE_SIN_PERMISO } from '../hooks/useEscanerQr'
 import { extraerCodigoSis } from '../utils/extraerCodigoSis'
-import { SIN_CONEXION_IDENTIFICAR } from '../hooks/useIdentificacion'
+import { SIN_CONEXION_QR_DESCONOCIDO, SIN_CONEXION_QR_TEMPORAL } from '../hooks/useIdentificacion'
+import { guardarEstudianteControl, guardarExamenSinConexion, guardarQrsSinConexion } from '../services/controlOfflineService'
+import { sha256Hex } from '../utils/sha256'
 
 const qr = vi.hoisted(() => ({
   hasCamera: vi.fn(),
@@ -29,6 +31,8 @@ vi.mock('qr-scanner', () => ({
 }))
 vi.mock('../services/identificacionService')
 vi.mock('../services/examenService', () => ({ listarExamenes: vi.fn().mockResolvedValue([]) }))
+
+const ID_EXAMEN_QR = 7
 
 function renderPage() {
   const view = render(
@@ -135,7 +139,7 @@ describe('Identificación por QR', () => {
   })
 
   it.each([
-    ['red', { isAxiosError: true, code: 'ERR_NETWORK' }, SIN_CONEXION_IDENTIFICAR],
+    ['red', { isAxiosError: true, code: 'ERR_NETWORK' }, SIN_CONEXION_QR_DESCONOCIDO],
     ['HTTP 500', { isAxiosError: true, response: { status: 500, data: { mensaje: 'SIGEX2.credencial-privada-de-prueba' } } }, 'No se pudo consultar al estudiante. Intenta de nuevo.'],
   ])('muestra el error de %s y permite reescanear sin revelar credenciales', async (_caso, error, mensaje) => {
     vi.mocked(identificarQr).mockRejectedValueOnce(error)
@@ -159,9 +163,34 @@ describe('Identificación por QR', () => {
     await screen.findByText('Apunta la cámara y alinea el código dentro del recuadro.')
     conexion = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     act(() => qr.leer({ data: 'SIGEX2.credencial-privada-de-prueba' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(SIN_CONEXION_IDENTIFICAR)
+    expect(await screen.findByRole('alert')).toHaveTextContent(SIN_CONEXION_QR_DESCONOCIDO)
     expect(identificarQr).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('sin conexión explica que el QR temporal del panel necesita servidor', async () => {
+    renderPage()
+    await screen.findByText('Apunta la cámara y alinea el código dentro del recuadro.')
+    conexion = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    act(() => qr.leer({ data: 'SIGEX3.qr-temporal-de-prueba' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(SIN_CONEXION_QR_TEMPORAL)
+    expect(identificarQr).not.toHaveBeenCalled()
+  })
+
+  it('sin conexión reconoce el QR fijo del correo con lo preparado en el dispositivo', async () => {
+    const contenido = 'SIGEX2.qr-fijo-del-correo-de-prueba'
+    guardarExamenSinConexion(ID_EXAMEN_QR, { estudiantes: [{ idEstudiante: 77, nombre: 'Rosa', apellidos: 'Mamani Quispe',
+      codigoSis: '202600077', ci: '7000077', carrera: null, estado: 'HABILITADO', motivoInhabilitacion: null, ingresado: false }],
+      ingresos: [], resumen: null, guardadoEn: 1 })
+    guardarEstudianteControl(ID_EXAMEN_QR, { idEstudiante: 77, nombre: 'Rosa', apellidos: 'Mamani Quispe', codigoSis: '202600077',
+      ci: '7000077', carrera: null, fotoUrl: null, estado: 'HABILITADO', motivoInhabilitacion: null })
+    guardarQrsSinConexion(ID_EXAMEN_QR, [{ idEstudiante: 77, hash: await sha256Hex(contenido) }])
+    renderPage()
+    await screen.findByText('Apunta la cámara y alinea el código dentro del recuadro.')
+    conexion = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    act(() => qr.leer({ data: contenido }))
+    expect(await screen.findByText('Rosa Mamani Quispe')).toBeInTheDocument()
+    expect(identificarQr).not.toHaveBeenCalled()
   })
 
   it('libera la cámara al salir de la página', async () => {

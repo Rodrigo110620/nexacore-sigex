@@ -5,10 +5,11 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '../context/AuthContext'
 import LoginPage from '../pages/Login/LoginPage'
-import { loginUser } from '../services/authService'
+import { loginUser, LoginSinConexionError } from '../services/authService'
+import { guardarCredencialSinConexion } from '../services/sesionSinConexion'
 
 vi.mock('../hooks/useIsMobileDevice', () => ({ useIsMobileDevice: () => false }))
-vi.mock('../services/authService', () => ({ loginUser: vi.fn() }))
+vi.mock('../services/authService', async (original) => ({ ...(await original<typeof import('../services/authService')>()), loginUser: vi.fn() }))
 
 function renderEn(ruta: string) {
   return render(
@@ -112,5 +113,31 @@ describe('LoginPage', () => {
     if (detalle) expect(screen.queryByText(mensaje)).not.toBeInTheDocument()
     expect(correo).toHaveAttribute('aria-invalid', 'false')
     expect(screen.getByLabelText('CONTRASEÑA')).toHaveAttribute('aria-invalid', 'false')
+  })
+
+  it('con el servidor caído entra quien ya inició sesión en este dispositivo, con la misma contraseña', async () => {
+    const sesion = { token: 'tok.de.control', nombre: 'Control Uno', roles: ['CONTROL'], permisos: ['CONTROL_INGRESO_TODOS'] }
+    await guardarCredencialSinConexion('ctl@umss.edu', 'valida123', sesion)
+    vi.mocked(loginUser).mockRejectedValue(new LoginSinConexionError('No se pudo conectar con el servidor. Intenta más tarde.'))
+    renderEn('/login')
+    await userEvent.type(screen.getByLabelText('CORREO ELECTRÓNICO'), 'ctl@umss.edu')
+    await userEvent.type(screen.getByPlaceholderText('••••••••'), 'valida123')
+    await userEvent.click(screen.getByRole('button', { name: 'INGRESAR' }))
+    expect(await screen.findByText('Panel')).toBeInTheDocument()
+    expect(localStorage.getItem('token')).toBe('tok.de.control')
+    expect(localStorage.getItem('sigex:sesion-recuperada')).toBe('1')
+  })
+
+  it('con el servidor caído y sin sesión guardada (u otra contraseña) explica cuándo se puede entrar', async () => {
+    await guardarCredencialSinConexion('ctl@umss.edu', 'valida123', { token: 't', nombre: 'C', roles: ['CONTROL'], permisos: ['CONTROL_INGRESO_TODOS'] })
+    vi.mocked(loginUser).mockRejectedValue(new LoginSinConexionError('No se pudo conectar con el servidor. Intenta más tarde.'))
+    renderEn('/login')
+    await userEvent.type(screen.getByLabelText('CORREO ELECTRÓNICO'), 'ctl@umss.edu')
+    await userEvent.type(screen.getByPlaceholderText('••••••••'), 'otraClave1')
+    await userEvent.click(screen.getByRole('button', { name: 'INGRESAR' }))
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent('Sin conexión al servidor')
+    expect(alerta).toHaveTextContent('en las últimas 12 horas')
+    expect(localStorage.getItem('token')).toBeNull()
   })
 })
