@@ -2,6 +2,16 @@ spring:
   profiles:
     active: ${DB_TARGET:docker}
 
+  datasource:
+    # Pool de conexiones explícito (antes, el valor por defecto de HikariCP). 10 alcanza para 1 CPU; el límite real lo
+    # pone la base (el pooler de Supabase o el PostgreSQL del laboratorio). Sin conexión libre en 10 s, error claro.
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: ${DB_POOL_TIMEOUT_MS:10000}
+      idle-timeout: 300000
+      max-lifetime: 1500000
+
   jpa:
     # Se registra a mano en OpenInViewConfig para excluir las notificaciones en vivo (SSE).
     open-in-view: false

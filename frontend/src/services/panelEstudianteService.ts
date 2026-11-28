@@ -154,7 +154,14 @@ export class SinConexionError extends Error {
   }
 }
 
-export async function obtenerMisExamenes(): Promise<MiExamen[]> {
+/** Si el panel y la conexión en vivo los piden a la vez, comparten una sola petición. */
+let misExamenesEnCamino: Promise<MiExamen[]> | null = null
+export function obtenerMisExamenes(): Promise<MiExamen[]> {
+  misExamenesEnCamino ??= pedirMisExamenes().finally(() => { misExamenesEnCamino = null })
+  return misExamenesEnCamino
+}
+
+async function pedirMisExamenes(): Promise<MiExamen[]> {
   try {
     const { data } = await api.get<MiExamen[]>('/mi/examenes')
     guardarEnPortal('examenes', data)
