@@ -259,9 +259,9 @@ describe('IdentificacionPage', () => {
     expect(ci).toHaveValue('')
     expect(screen.queryByText(/no puede contener letras/)).not.toBeInTheDocument()
 
-    fireEvent.change(ci, { target: { value: '7845123' } })
+    fireEvent.change(ci, { target: { value: '784512' } })
     fireEvent.click(screen.getByRole('button', { name: 'Buscar' }))
-    expect(screen.getByText('El C.I. debe tener exactamente 8 dígitos')).toBeInTheDocument()
+    expect(screen.getByText('El C.I. debe tener 7 u 8 dígitos')).toBeInTheDocument()
     expect(mockedIdentificar).not.toHaveBeenCalled()
 
     fireEvent.change(ci, { target: { value: '78451236' } })

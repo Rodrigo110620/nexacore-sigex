@@ -361,6 +361,11 @@ public class ImportacionEstudiantesService {
             return Validacion.rechazo(columna, MensajesValidacion.unir(violaciones));
         }
 
+        try {
+            com.nexacore.examenes.utils.ValidacionIdentificador.validarCodigoUniversitario(request.codigoSis());
+        } catch (IllegalArgumentException e) {
+            return Validacion.rechazo("Código SIS", e.getMessage());
+        }
         if (!sisEnArchivo.add(request.codigoSis())) {
             return Validacion.rechazo("Código SIS", "El código SIS " + request.codigoSis() + " está repetido en el archivo.");
         }

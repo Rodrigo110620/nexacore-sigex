@@ -146,6 +146,9 @@ public class EstudianteService {
         String ci = com.nexacore.examenes.dto.ReglasEstudiante.ciOpcional(request.ci());
         String email = com.nexacore.examenes.dto.ReglasEstudiante.correoDe(codigoSis).toLowerCase();
         com.nexacore.examenes.dto.ReglasEstudiante.validarSisDistintoDeCi(codigoSis, ci);
+        // Ficticio (444444444, 123456789): la activación de cuenta y la puerta lo rechazan; registrarlo dejaba a
+        // alguien que no podía activar su cuenta ni ser buscado por código.
+        com.nexacore.examenes.utils.ValidacionIdentificador.validarCodigoUniversitario(codigoSis);
 
         // BUG-A03: Validar duplicados en ESTUDIANTES
         if (estudianteRepository.existsByCodigoSisIgnoreCase(codigoSis)) {
@@ -237,6 +240,10 @@ public class EstudianteService {
                 .orElseThrow(() -> new IllegalArgumentException("Estudiante no encontrado con id: " + id));
 
         String nuevoCodigo = limpiar(request.codigoSis());
+        // Un código ya registrado se conserva; solo se valida si lo cambian.
+        if (!nuevoCodigo.equals(e.getCodigoSis())) {
+            com.nexacore.examenes.utils.ValidacionIdentificador.validarCodigoUniversitario(nuevoCodigo);
+        }
         String nuevoCi = com.nexacore.examenes.dto.ReglasEstudiante.ciOpcional(request.ci());
         String nuevoEmail = com.nexacore.examenes.dto.ReglasEstudiante.correoDe(nuevoCodigo).toLowerCase();
         com.nexacore.examenes.dto.ReglasEstudiante.validarSisDistintoDeCi(nuevoCodigo, nuevoCi);

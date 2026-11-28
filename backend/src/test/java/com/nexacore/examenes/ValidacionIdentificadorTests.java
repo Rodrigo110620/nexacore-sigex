@@ -41,8 +41,8 @@ class ValidacionIdentificadorTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"78451236", "12345678", "10203040"})
-    void aceptaCiDeOchoDigitos(String ci) {
+    @ValueSource(strings = {"78451236", "12345678", "10203040", "7845123"})
+    void aceptaCiDeSieteUOchoDigitos(String ci) {
         assertThatCode(() -> ValidacionIdentificador.validarCi(ci)).doesNotThrowAnyException();
     }
 
@@ -52,8 +52,8 @@ class ValidacionIdentificadorTests {
             "7845123A   | no puede contener letras",
             "'7845 1236'| no puede contener espacios",
             "7845-1236  | no puede contener puntos, comas ni caracteres especiales",
-            "7845123    | debe tener exactamente 8 dígitos",
-            "784512361  | debe tener exactamente 8 dígitos",
+            "784512     | debe tener 7 u 8 dígitos",
+            "784512361  | debe tener 7 u 8 dígitos",
             "00000000   | no puede ser solo ceros"
     })
     void rechazaCiInvalidosConElMotivo(String ci, String motivo) {

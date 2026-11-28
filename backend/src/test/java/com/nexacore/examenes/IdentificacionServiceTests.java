@@ -120,7 +120,7 @@ class IdentificacionServiceTests {
     @CsvSource(delimiter = '|', value = {
             "codigo | 20190123A | El código universitario no puede contener letras",
             "codigo | 121212121 | El código universitario no puede ser un patrón repetido",
-            "ci     | 7845123   | El C.I. debe tener exactamente 8 dígitos",
+            "ci     | 784512    | El C.I. debe tener 7 u 8 dígitos",
             "ci     | 7845.123  | El C.I. no puede contener puntos, comas ni caracteres especiales"
     })
     void noBuscaSiElValorNoCumpleElFormato(String tipo, String valor, String mensaje) {
