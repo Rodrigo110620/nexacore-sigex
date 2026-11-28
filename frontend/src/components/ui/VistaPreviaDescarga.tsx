@@ -19,6 +19,11 @@ interface Props {
   onClose: () => void
   mensajeError?: (err: unknown) => Promise<string> | string
   filtros?: ReactNode
+  /**
+   * Descarga propia (en vez de guardar el archivo de la vista previa): p. ej. Reportes vuelve a pedirlo sin la marca de
+   * vista previa para que quede en el historial de operaciones.
+   */
+  alDescargar?: (formato: FormatoDescarga) => Promise<void>
 }
 
 export default function VistaPreviaDescarga(props: Props) {
@@ -35,7 +40,16 @@ interface Preparado {
   error?: string
 }
 
-function Contenido({ titulo, formatos, inicial, obtener, obtenerCsv, onClose, mensajeError, filtros }: Props) {
+function Contenido({ titulo, formatos, inicial, obtener, obtenerCsv, onClose, mensajeError, filtros, alDescargar }: Props) {
+  const [descargando, setDescargando] = useState(false)
+  const [errorDescarga, setErrorDescarga] = useState('')
+  const descargar = async () => {
+    if (!archivo) return
+    if (!alDescargar) { guardarArchivo(archivo); return }
+    setDescargando(true)
+    setErrorDescarga('')
+    try { await alDescargar(formato) } catch { setErrorDescarga('No se pudo descargar el archivo. Intenta de nuevo.') } finally { setDescargando(false) }
+  }
   const [formato, setFormato] = useState<FormatoDescarga>(inicial ?? formatos[0])
   const [preparado, setPreparado] = useState<Preparado | null>(null)
   const cargando = preparado?.formato !== formato || preparado?.obtener !== obtener
@@ -156,9 +170,10 @@ function Contenido({ titulo, formatos, inicial, obtener, obtenerCsv, onClose, me
               <Printer size={15} aria-hidden="true" />Imprimir
             </button>
           )}
-          <button type="button" disabled={!archivo} onClick={() => archivo && guardarArchivo(archivo)}
+          {errorDescarga && <p role="alert" className="mr-auto text-xs font-semibold text-red-700">{errorDescarga}</p>}
+          <button type="button" disabled={!archivo || descargando} onClick={() => void descargar()}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#0439D9] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0c41e1] disabled:opacity-50">
-            <Download size={15} aria-hidden="true" />Descargar {ETIQUETA[formato]}
+            {descargando ? <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}Descargar {ETIQUETA[formato]}
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { useContext, useState, useEffect, ReactNode } from 'react'
+import { AuthContext } from './authContextObjeto'
 import { setLogoutCallback } from '../utils/navigate'
 import { avisarCierreDeSesion } from '../services/sesionService'
 import { borrarCredencialesSinConexion, CLAVE_SESION_RECUPERADA } from '../services/sesionSinConexion'
@@ -7,20 +8,7 @@ import { olvidarPreparados } from '../services/controlOfflinePreparationService'
 import { borrarFotosOffline } from '../services/fotosOffline'
 import { borrarPortalGuardado } from '../services/panelEstudianteService'
 
-interface AuthContextType {
-  token: string | null
-  nombre: string | null
-  roles: string[]
-  /** Permisos que mandó el servidor al iniciar sesión (null en una sesión vieja: se calculan con los roles). */
-  permisos: string[] | null
-  isAuthenticated: boolean
-  isAdmin: boolean
-  /** sinConexion: sesión recuperada en el dispositivo sin servidor (sesionSinConexion). */
-  login: (token: string, nombre: string, roles: string[], permisos?: string[], sinConexion?: boolean) => void
-  logout: () => void
-}
 
-const AuthContext = createContext<AuthContextType | null>(null)
 
 /**
  * Verifica si un JWT está expirado leyendo el claim `exp` del payload.

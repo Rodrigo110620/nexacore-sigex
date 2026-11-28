@@ -33,7 +33,12 @@ export default function IdentificacionPage() {
   const puedeContinuar = tienePermiso(auth, 'CONTROL_INGRESO_TODOS', 'CONTROL_INGRESO_PROPIOS')
   const idExamen = Number(useParams().idExamen)
   const idValido = Number.isInteger(idExamen) && idExamen > 0
-  const [tipo, setTipo] = useState<Mecanismo>('codigo')
+  const [searchParams] = useSearchParams()
+  // ?modo=qr abre directo la cámara («Escanear QR» del inicio); ?modo=ci o codigo, la búsqueda (por defecto, código).
+  const [tipo, setTipo] = useState<Mecanismo>(() => {
+    const modo = searchParams.get('modo')
+    return modo === 'qr' || modo === 'ci' ? modo : 'codigo'
+  })
   const [reinicios, setReinicios] = useState(0)
   const examen = useExamen(idExamen)
   // Cómo va el ingreso (ingresados de los habilitados), en vivo: se ve en la cabecera.
@@ -56,7 +61,6 @@ export default function IdentificacionPage() {
   useEffect(() => () => { lecturaQrActual.current += 1 }, [])
 
   // El ojo de "Control del examen" llega con ?codigo=: se busca una sola vez por código universitario.
-  const [searchParams] = useSearchParams()
   const codigoUrl = searchParams.get('codigo')?.trim() ?? ''
   const [valorInicial, setValorInicial] = useState(codigoUrl)
   const buscoCodigoUrl = useRef(false)

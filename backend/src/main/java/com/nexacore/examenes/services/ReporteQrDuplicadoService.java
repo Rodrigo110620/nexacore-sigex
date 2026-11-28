@@ -41,6 +41,29 @@ public class ReporteQrDuplicadoService {
                 .filter(r -> cierre == null || r.getFechaHoraServidor() == null || r.getFechaHoraServidor().isAfter(cierre))
                 .map(this::respuesta).toList();
     }
+    /** Los reportes sin revisar de todos los exámenes, del más reciente al más antiguo. */
+    @Transactional(readOnly = true)
+    public java.util.List<com.nexacore.examenes.dto.ReporteQrPendienteResponse> pendientes() {
+        return repository.findByEstadoOrderByFechaHoraServidorDesc("PENDIENTE").stream()
+                .map(r -> new com.nexacore.examenes.dto.ReporteQrPendienteResponse(r.getIdExamen(),
+                        notificacionService == null ? null : notificacionService.materia(r.getIdExamen()), respuesta(r)))
+                .toList();
+    }
+
+    /** Lo da por revisado: deja de contar en «Incidencias por revisar». Revisar dos veces no cambia nada. */
+    @Transactional
+    public ReporteQrDuplicado marcarRevisado(Integer idReporte, String email) {
+        ReporteQrDuplicado reporte = repository.findById(idReporte).orElseThrow(() ->
+                new ControlIngresoException(HttpStatus.NOT_FOUND, "No se encontró el reporte de incidencia."));
+        if ("PENDIENTE".equals(reporte.getEstado())) {
+            reporte.setEstado("REVISADO");
+            reporte.setRevisadoEn(java.time.LocalDateTime.now());
+            reporte.setIdUsuarioRevisa(usuarioRepository.findByEmail(email).map(com.nexacore.examenes.models.Usuario::getId).orElse(null));
+            repository.save(reporte);
+        }
+        return reporte;
+    }
+
     @Transactional(readOnly = true)
     public ReporteQrDuplicado obtener(Integer idExamen, Integer idReporte) {
         return repository.findByIdAndIdExamen(idReporte, idExamen).orElseThrow(() ->

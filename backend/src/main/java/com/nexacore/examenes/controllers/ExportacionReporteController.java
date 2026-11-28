@@ -42,13 +42,15 @@ public class ExportacionReporteController {
     @PreAuthorize("@permisos.tiene(authentication, 'REPORTES_EXPORTAR')")
     @PostMapping("/reportes/exportar.{formato}")
     public ResponseEntity<byte[]> exportar(@PathVariable String formato, @Valid @RequestBody ExportarReporteRequest request,
-                                           Authentication authentication) {
+                                           Authentication authentication,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean vistaPrevia) {
         boolean pdf = "pdf".equalsIgnoreCase(formato);
         if (!pdf && !"xlsx".equalsIgnoreCase(formato)) throw new IllegalArgumentException("El formato debe ser xlsx o pdf.");
         String quien = usuarios.findByEmail(authentication.getName())
                 .map(u -> (u.getNombre() + " " + u.getApellidos()).trim()).orElse(authentication.getName());
         byte[] contenido = pdf ? service.pdf(request, quien) : service.excel(request, quien);
-        auditoria.registrar("REPORTE_EXPORTADO", AuditoriaService.datos("reporte", request.titulo(),
+        // La vista previa no es una descarga: se registra recién cuando el usuario descarga el archivo.
+        if (!vistaPrevia) auditoria.registrar("REPORTE_EXPORTADO", AuditoriaService.datos("reporte", request.titulo(),
                 "formato", pdf ? "PDF" : "Excel", "registros", request.filas().size()));
         String nombre = "reporte_" + slug(request.titulo()) + "_" + LocalDate.now(ZoneId.of("America/La_Paz")) + (pdf ? ".pdf" : ".xlsx");
         return ResponseEntity.ok()
@@ -62,14 +64,15 @@ public class ExportacionReporteController {
     @PreAuthorize("@permisos.tiene(authentication, 'REPORTES_EXPORTAR')")
     @PostMapping("/reportes/exportar-grupo.{formato}")
     public ResponseEntity<byte[]> exportarGrupo(@PathVariable String formato, @Valid @RequestBody ExportarGrupoRequest request,
-                                                Authentication authentication) {
+                                                Authentication authentication,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean vistaPrevia) {
         boolean pdf = "pdf".equalsIgnoreCase(formato);
         if (!pdf && !"xlsx".equalsIgnoreCase(formato)) throw new IllegalArgumentException("El formato debe ser xlsx o pdf.");
         String quien = usuarios.findByEmail(authentication.getName())
                 .map(u -> (u.getNombre() + " " + u.getApellidos()).trim()).orElse(authentication.getName());
         byte[] contenido = pdf ? service.pdf(request, quien) : service.excel(request, quien);
         int registros = request.secciones().stream().mapToInt(x -> x.filas().size()).sum();
-        auditoria.registrar("REPORTE_EXPORTADO", AuditoriaService.datos("reporte", request.titulo(),
+        if (!vistaPrevia) auditoria.registrar("REPORTE_EXPORTADO", AuditoriaService.datos("reporte", request.titulo(),
                 "formato", pdf ? "PDF" : "Excel", "registros", registros));
         String nombre = "reporte_" + slug(request.titulo()) + "_" + LocalDate.now(ZoneId.of("America/La_Paz")) + (pdf ? ".pdf" : ".xlsx");
         return ResponseEntity.ok()

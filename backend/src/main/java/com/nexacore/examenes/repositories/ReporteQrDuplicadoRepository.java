@@ -7,5 +7,6 @@ import java.util.Optional;
 
 public interface ReporteQrDuplicadoRepository extends JpaRepository<ReporteQrDuplicado, Integer> {
     List<ReporteQrDuplicado> findByIdExamenOrderByFechaHoraServidorDesc(Integer idExamen);
+    List<ReporteQrDuplicado> findByEstadoOrderByFechaHoraServidorDesc(String estado);
     Optional<ReporteQrDuplicado> findByIdAndIdExamen(Integer id, Integer idExamen);
 }

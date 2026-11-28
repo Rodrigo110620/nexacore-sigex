@@ -7,6 +7,9 @@ import InicioAdminPage from '../pages/Dashboard/InicioAdminPage'
 import { listarExamenes, type ExamenDto } from '../services/examenService'
 import { obtenerIncidenciasHoy, obtenerInicioAdmin, type InicioAdmin } from '../services/inicioService'
 import { listarNotificaciones } from '../services/notificacionService'
+import { listarQrPendientes, marcarQrRevisado } from '../services/reporteQrDuplicadoConsultaService'
+
+vi.mock('../services/reporteQrDuplicadoConsultaService', () => ({ listarQrPendientes: vi.fn(), marcarQrRevisado: vi.fn() }))
 
 const examen = (idExamen: number, asignatura: string, horaInicio: string, fecha = '2026-11-03', estado = 'programado') =>
   ({ idExamen, idParalelo: 1, asignatura, docente: 'Doc. Juan Pérez', fecha, horaInicio, duracionMinutos: 120, idAmbiente: 1,
@@ -43,6 +46,11 @@ function Destino() {
   return <p>Destino {useLocation().pathname}</p>
 }
 
+function DestinoConBusqueda() {
+  const { pathname, search } = useLocation()
+  return <p>Destino {pathname}{search}</p>
+}
+
 function montar(ruta = '/dashboard/inicio', roles = ['ADMIN']) {
   localStorage.setItem('token', 'token-admin')
   localStorage.setItem('nombre', 'Carla Méndez')
@@ -54,6 +62,8 @@ function montar(ruta = '/dashboard/inicio', roles = ['ADMIN']) {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/dashboard/inicio" element={<InicioAdminPage />} />
           <Route path="/dashboard/examenes" element={<Destino />} />
+          <Route path="/dashboard/reportes" element={<DestinoConBusqueda />} />
+          <Route path="/dashboard/control/:idExamen/informacion" element={<DestinoConBusqueda />} />
         </Routes>
       </MemoryRouter>
     </AuthProvider>,
@@ -183,5 +193,33 @@ describe('InicioAdminPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar el resumen del día')
     // Se conservan los últimos datos.
     expect(screen.getByRole('region', { name: 'Resumen de hoy' })).toBeInTheDocument()
+  })
+
+  it('«Incidencias por revisar»: los intentos de hoy abren Reportes en Intentos y Hoy', async () => {
+    montar()
+    const seccion = await screen.findByRole('region', { name: 'Incidencias por revisar' })
+    fireEvent.click(within(seccion).getByRole('link', { name: /Intentos de ingreso incorrectos/ }))
+    expect(await screen.findByText('Destino /dashboard/reportes?pestana=intentos&periodo=hoy')).toBeInTheDocument()
+  })
+
+  it('«Incidencias por revisar»: el QR abre los pendientes, lleva a su examen y se puede marcar revisado', async () => {
+    vi.mocked(listarQrPendientes).mockResolvedValue([{ idExamen: 9, examen: 'Física I · G1', reporte: {
+      idReporte: 5, estudianteQr: 'Ana Paz', codigoSisQr: '202600001', nombresPresentado: 'Otra Persona', ciPresentado: null,
+      presentoCarnet: false, codigoSisPresentado: null, detalle: 'El QR era de otro', personalControl: 'Luis Paz', estado: 'PENDIENTE',
+      fechaHora: '2026-11-03T09:15:00' } }])
+    vi.mocked(marcarQrRevisado).mockResolvedValue(undefined)
+    montar()
+    const seccion = await screen.findByRole('region', { name: 'Incidencias por revisar' })
+    fireEvent.click(within(seccion).getByRole('button', { name: /QR duplicados reportados/ }))
+    const modal = await screen.findByRole('dialog', { name: 'QR duplicados por revisar' })
+    expect(await within(modal).findByText('QR de Ana Paz')).toBeInTheDocument()
+    expect(within(modal).getByRole('link', { name: /Ver en el examen/ })).toHaveAttribute('href',
+      '/dashboard/control/9/informacion?pestana=intentos&hora=2026-11-03T09%3A15')
+    const llamadas = vi.mocked(obtenerInicioAdmin).mock.calls.length
+    fireEvent.click(within(modal).getByRole('button', { name: /Marcar revisado/ }))
+    expect(await within(modal).findByText('No quedan QR duplicados por revisar.')).toBeInTheDocument()
+    expect(marcarQrRevisado).toHaveBeenCalledWith(5)
+    // El contador del inicio se vuelve a pedir.
+    await vi.waitFor(() => expect(vi.mocked(obtenerInicioAdmin).mock.calls.length).toBeGreaterThan(llamadas))
   })
 })
