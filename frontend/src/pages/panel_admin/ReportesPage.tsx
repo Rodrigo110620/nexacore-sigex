@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import PanelLayout from '../../components/layout/PanelLayout'
 import MobileBottomNav from '../../components/navigation/MobileBottomNav'
@@ -29,6 +30,7 @@ import VistaPreviaExamen from '../../components/examenes/VistaPreviaExamen'
 import { TODOS_LOS_PERIODOS } from '../../services/periodoService'
 
 type Pestana = 'intentos' | 'expulsiones' | 'excepciones' | 'fotos' | 'modificaciones' | 'ingresos-qr' | 'ingresos-manual'| 'uso-ambientes'
+const PESTANAS_URL: Pestana[] = ['intentos', 'expulsiones', 'excepciones', 'fotos', 'modificaciones', 'ingresos-qr', 'ingresos-manual', 'uso-ambientes']
 const PESTANAS: { id: Pestana; texto: string; corto: string }[] = [
   { id: 'intentos', texto: 'Intentos incorrectos', corto: 'Intentos' },
   { id: 'expulsiones', texto: 'Expulsiones', corto: 'Expulsiones' },
@@ -238,11 +240,13 @@ export default function ReportesPage() {
   const soloMios = !tienePermiso(auth, 'REPORTES_VER')
   const puedeExportar = tienePermiso(auth, 'REPORTES_EXPORTAR')
 
-  const [pestana, setPestana] = useState<Pestana>('intentos')
+  // Desde el inicio («Intentos de ingreso incorrectos · Hoy») llega ?pestana=intentos&periodo=hoy.
+  const [parametros] = useSearchParams()
+  const [pestana, setPestana] = useState<Pestana>(() => (PESTANAS_URL as string[]).includes(parametros.get('pestana') ?? '') ? parametros.get('pestana') as Pestana : 'intentos')
   const [examenes, setExamenes] = useState<ExamenDto[]>([])
   const [idExamen, setIdExamen] = useState<number | null>(null)
   // Resumen en vivo: total, hoy y ayer de cada tipo (también da los números de las pestañas).
-  const [periodo, setPeriodo] = useState<Periodo>('todo')
+  const [periodo, setPeriodo] = useState<Periodo>(() => PERIODOS.find(([id]) => id === parametros.get('periodo'))?.[0] ?? 'todo')
   const desde = desdePeriodo(periodo)
   const resumen = useResumenReportes(idExamen, desde, !soloMios)
   // BUG-G04: buscar por nombre o código SIS en las cuatro pestañas (los intentos, en el servidor).

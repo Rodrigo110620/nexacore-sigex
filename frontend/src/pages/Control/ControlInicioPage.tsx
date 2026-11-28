@@ -129,7 +129,7 @@ function Banner({ nombre, ahora, deHoy, enCurso, resumenes, mios }: {
   const resumen = deHoy.length === 0
     ? 'Hoy no hay exámenes programados.'
     : `Hoy hay ${deHoy.length} ${deHoy.length === 1 ? 'examen' : 'exámenes'} · ${enCurso.length} en curso. Tus registros se guardan con tu nombre.`
-  const escanear = enCurso[0] ? `/dashboard/control/${enCurso[0].idExamen}/identificar` : '/dashboard/control'
+  const escanear = enCurso[0] ? `/dashboard/control/${enCurso[0].idExamen}/identificar?modo=qr` : '/dashboard/control'
   return (
     <section aria-label="Bienvenida" className="relative overflow-hidden rounded-[20px] bg-gradient-to-r from-[#0B2FB8] via-[#2563EB] to-[#6D28D9] p-5 text-white shadow-[0_10px_28px_-6px_rgba(37,64,217,0.45)] sm:p-7">
       <span className="pointer-events-none absolute -right-10 -top-28 h-64 w-64 rounded-full bg-white/[0.08]" aria-hidden="true" />
@@ -262,11 +262,11 @@ function ExamenEnCurso({ examen, resumen, onReintentar }: { examen: ExamenDto; r
       )}
 
       <div className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:[&>*]:flex-1 sm:[&>*]:whitespace-nowrap">
-        <Link to={`${base}/identificar`} aria-label={`Escanear QR en ${examen.asignatura}`}
+        <Link to={`${base}/identificar?modo=qr`} aria-label={`Escanear QR en ${examen.asignatura}`}
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-[#0439D9] px-4 text-sm font-bold text-white hover:bg-[#0C41E1]">
           <ScanLine size={16} aria-hidden="true" /> Escanear QR
         </Link>
-        <Link to={`${base}/identificar`} aria-label={`Buscar por CI o código en ${examen.asignatura}`}
+        <Link to={`${base}/identificar?modo=codigo`} aria-label={`Buscar por CI o código en ${examen.asignatura}`}
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-[#D8E3F5] bg-white px-4 text-sm font-semibold text-[#0439D9] hover:bg-[#F1F6FF]">
           <IdCard size={16} aria-hidden="true" /> Buscar por CI o código
         </Link>

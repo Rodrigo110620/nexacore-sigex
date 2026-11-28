@@ -79,6 +79,20 @@ describe('Identificación por QR', () => {
     })
   })
 
+  it('«Escanear QR» del inicio (?modo=qr) abre directo la cámara, sin tocar la pestaña QR', async () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/dashboard/control/7/identificar?modo=qr']}>
+          <Routes>
+            <Route path="/dashboard/control/:idExamen/identificar" element={<IdentificacionPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+    expect(await screen.findByText('Apunta la cámara y alinea el código dentro del recuadro.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'QR' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('con el QR habilitado, muestra el marco de lectura y al leerlo detiene la cámara', async () => {
     renderPage()
     await screen.findByText('Apunta la cámara y alinea el código dentro del recuadro.')
