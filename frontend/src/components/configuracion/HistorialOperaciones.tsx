@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import PuntoVivo from '../ui/PuntoVivo'
-import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Download, Minus, Plus, Search, X } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Download, Minus, Plus, Search, X } from 'lucide-react'
 import { listarAutores, listarHistorial, obtenerHistorial, type AutorHistorial, type FiltrosHistorial, type OperacionAuditada, type PaginaHistorial } from '../../services/historialOperacionService'
 import VistaPreviaDescarga, { type FormatoDescarga } from '../ui/VistaPreviaDescarga'
 import DescargaHistorialDialog from './DescargaHistorialDialog'
@@ -201,7 +201,11 @@ export default function HistorialOperaciones() {
         <label><span className="mb-1 block text-[11px] font-bold text-[#011140]">Módulo</span><select value={filtros.modulo} onChange={(e) => cambiar('modulo', e.target.value)} className={`${CAMPO} px-3`}><option value="">Todos</option>{MODULOS.map((m) => <option key={m}>{m}</option>)}</select></label>
         <label><span className="mb-1 block text-[11px] font-bold text-[#011140]">Operación</span><select value={filtros.operacion} onChange={(e) => cambiar('operacion', e.target.value)} className={`${CAMPO} px-3`}><option value="">Todas</option>{OPERACIONES.map(([grupo, ops]) => <optgroup key={grupo} label={grupo}>{ops.map((o) => <option key={o}>{o}</option>)}</optgroup>)}</select></label>
         <label className="col-span-2 lg:col-span-1"><span className="mb-1 block text-[11px] font-bold text-[#011140]">Realizado por</span><select aria-label="Realizado por" value={filtros.usuario ?? ''} onChange={(e) => cambiar('usuario', e.target.value)} className={`${CAMPO} px-3 ${filtros.usuario ? 'border-[#0439D9] bg-[#F1F6FF] font-semibold' : ''}`}><option value="">Todos</option>{autores.map((a) => <option key={a.idUsuario} value={a.idUsuario}>{a.nombre}{a.roles ? ` · ${a.roles}` : ''}</option>)}</select></label>
-        {([['desde', 'Desde'], ['hasta', 'Hasta']] as const).map(([campo, etiqueta]) => <label key={campo}><span className="mb-1 block text-[11px] font-bold text-[#011140]">{etiqueta}</span><span className="relative block"><CalendarDays className="pointer-events-none absolute left-3 top-3.5 text-[#8BA0BF]" size={14} aria-hidden="true" /><input type="date" value={filtros[campo]} onChange={(e) => cambiar(campo, e.target.value)} className={`${CAMPO} pl-9 pr-2`} /></span></label>)}
+        {([['desde', 'Desde'], ['hasta', 'Hasta']] as const).map(([campo, etiqueta]) => <label key={campo}><span className="mb-1 block text-[11px] font-bold text-[#011140]">{etiqueta}</span><input type="date" value={filtros[campo]} onChange={(e) => cambiar(campo, e.target.value)}
+          // «Desde» no puede pasar a «Hasta» (la lista quedaba vacía sin explicar por qué) ni ninguna ir al futuro.
+          min={campo === 'hasta' ? filtros.desde || undefined : undefined}
+          max={campo === 'desde' ? (filtros.hasta || hoy()) : hoy()}
+          className={`${CAMPO} px-3`} /></label>)}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-[11px] font-semibold text-[#627A9B]">Rango:</span>
