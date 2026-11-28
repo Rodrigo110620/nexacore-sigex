@@ -67,6 +67,7 @@ class HistorialPresentacion {
         tipo("INTENTO_INGRESO_REGISTRADO", "Control", "Incidencia");
         tipo("AULA_INCORRECTA_REGISTRADA", "Control", "Incidencia");
         tipo("QR_DUPLICADO_REPORTADO", "Control", "Incidencia");
+        tipo("QR_DUPLICADO_REVISADO", "Control", "Revisar");
         tipo("USUARIOS_IMPORTADOS", "Usuarios", "Importar");
         tipo("MATERIAS_ASIGNADAS", "Usuarios", "Asignar");
         tipo("CONTRASENA_CAMBIADA", "Usuarios", "Editar");
@@ -240,6 +241,10 @@ class HistorialPresentacion {
             case "QR_DUPLICADO_REPORTADO" -> {
                 Vista v = enExamen(d, "Reportó un QR duplicado de ");
                 yield new Vista(v.objetivo(), v.resumen(), v.motivo(), datos(d, "presentado", "Quien lo presentó"));
+            }
+            case "QR_DUPLICADO_REVISADO" -> {
+                Vista v = enExamen(d, "Revisó el reporte de QR duplicado de ");
+                yield new Vista(v.objetivo(), v.resumen(), null, datos(d, "presentado", "Quien lo presentó"));
             }
             case "MATERIAS_ASIGNADAS" -> {
                 List<Diferencia> materias = new ArrayList<>();

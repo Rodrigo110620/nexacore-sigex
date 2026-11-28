@@ -18,6 +18,7 @@ import { addMinutes, estadoDelExamen, etiquetaAulas, etiquetaDocente, fechaHoraN
 import { tienePermiso } from '../../utils/permisos'
 import ErrorCarga from '../../components/ui/ErrorCarga'
 import IncidenciasHoyModal from '../../components/inicio/IncidenciasHoyModal'
+import QrPendientesModal from '../../components/inicio/QrPendientesModal'
 import AlertaSinPersonalControl from '../../components/inicio/AlertaSinPersonalControl'
 import { EnVivo } from '../../components/inicio/Comun'
 import { DIAS_LARGOS, TARJETA, formatoPct, porcentaje, saludo } from '../../utils/inicio'
@@ -153,7 +154,7 @@ export default function InicioAdminPage() {
                 <TarjetaMotivos datos={datos} />
               </div>
               <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3">
-                <Pendientes datos={datos} />
+                <Pendientes datos={datos} onCambio={() => setRecarga((n) => n + 1)} />
                 <ActividadReciente operaciones={operaciones} actividad={actividad} />
                 <AccesosRapidos auth={auth} />
               </div>
@@ -502,12 +503,14 @@ function TarjetaMotivos({ datos }: { datos: InicioAdmin }) {
   )
 }
 
-function Pendientes({ datos }: { datos: InicioAdmin }) {
+function Pendientes({ datos, onCambio }: { datos: InicioAdmin; onCambio: () => void }) {
   const { fotos, qrDuplicados, intentosHoy } = datos.pendientes
-  const filas: [LucideIcon, string, string, number, string][] = [
+  const [verQr, setVerQr] = useState(false)
+  // El QR abre la lista de pendientes (con su examen y «Marcar revisado»): Reportes no tiene QR duplicados.
+  const filas: [LucideIcon, string, string, number, string | (() => void)][] = [
     [ImageIcon, 'Fotos por revisar', 'Cambios de foto y fotos reportadas', fotos, '/dashboard/estudiantes/fotos'],
-    [QrCode, 'QR duplicados reportados', 'Pendientes de revisión', qrDuplicados, '/dashboard/reportes'],
-    [UserX, 'Intentos de ingreso incorrectos', 'Hoy', intentosHoy, '/dashboard/reportes'],
+    [QrCode, 'QR duplicados reportados', 'Pendientes de revisión', qrDuplicados, () => setVerQr(true)],
+    [UserX, 'Intentos de ingreso incorrectos', 'Hoy', intentosHoy, '/dashboard/reportes?pestana=intentos&periodo=hoy'],
   ]
   const total = fotos + qrDuplicados + intentosHoy
   return (
@@ -517,19 +520,25 @@ function Pendientes({ datos }: { datos: InicioAdmin }) {
         <span className="rounded-full bg-[#FEE2E2] px-2 py-0.5 text-[11px] font-bold text-[#DC2626]">{total}</span>
       </div>
       <ul className="mt-2 flex-1 divide-y divide-[#EEF2F7]">
-        {filas.map(([Icono, t1, t2, n, a]) => (
-          <li key={t1}>
-            <Link to={a} className="flex items-center gap-3 py-3 hover:opacity-80">
-              <span className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#FEE2E2] text-[#DC2626]"><Icono size={15} aria-hidden="true" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold text-[#011140]">{t1}</span>
-                <span className="block text-[11px] text-[#627A9B]">{t2}</span>
-              </span>
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${n ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-[#EEF2F7] text-[#627A9B]'}`}>{n}</span>
-            </Link>
-          </li>
-        ))}
+        {filas.map(([Icono, t1, t2, n, a]) => {
+          const contenido = <>
+            <span className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#FEE2E2] text-[#DC2626]"><Icono size={15} aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold text-[#011140]">{t1}</span>
+              <span className="block text-[11px] text-[#627A9B]">{t2}</span>
+            </span>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${n ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-[#EEF2F7] text-[#627A9B]'}`}>{n}</span>
+          </>
+          return (
+            <li key={t1}>
+              {typeof a === 'string'
+                ? <Link to={a} className="flex items-center gap-3 py-3 hover:opacity-80">{contenido}</Link>
+                : <button type="button" onClick={a} className="flex w-full items-center gap-3 py-3 text-left hover:opacity-80">{contenido}</button>}
+            </li>
+          )
+        })}
       </ul>
+      {verQr && <QrPendientesModal onClose={() => setVerQr(false)} onRevisado={onCambio} />}
     </section>
   )
 }

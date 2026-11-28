@@ -29,7 +29,7 @@ const MODULOS = ['Usuarios', 'Roles', 'Estudiantes', 'Exámenes', 'Control', 'Am
 const OPERACIONES: [string, string[]][] = [
   ['Datos', ['Crear', 'Editar', 'Eliminar', 'Importar', 'Asignar', 'Activar', 'Desactivar']],
   ['Exámenes', ['Reprogramar', 'Cancelar', 'Asociar', 'Habilitación', 'Quitar']],
-  ['Control de ingreso', ['Autorizar', 'Denegar', 'Salida', 'Expulsar', 'Anular', 'Trasladar', 'Excepción', 'Incidencia', 'Evidencia']],
+  ['Control de ingreso', ['Autorizar', 'Denegar', 'Salida', 'Expulsar', 'Anular', 'Trasladar', 'Excepción', 'Incidencia', 'Revisar', 'Evidencia']],
   ['Fotos', ['Aprobar', 'Rechazar', 'Descartar']],
   ['Sesiones', ['Iniciar sesión', 'Cerrar sesión', 'Bloqueo']],
   ['Sistema', ['Respaldo', 'Descargar', 'Atender']],
@@ -44,7 +44,7 @@ const colores: Record<string, string> = {
   Editar: AZUL, Habilitación: AZUL, Asociar: AZUL, Asignar: AZUL, Importar: AZUL, Trasladar: AZUL, Evidencia: AZUL,
   Reprogramar: 'bg-[#EEE8FF] text-[#6D28D9]', Respaldo: 'bg-[#FEF3C7] text-[#B45309]',
   Cancelar: ROJO, Quitar: ROJO, Desactivar: ROJO, Eliminar: ROJO, Denegar: ROJO, Expulsar: ROJO, Rechazar: ROJO,
-  Incidencia: 'bg-[#FFEDD5] text-[#C2410C]', Excepción: 'bg-[#FFEDD5] text-[#C2410C]', Anular: 'bg-[#EEF2F6] text-[#45628D]', Descartar: 'bg-[#EEF2F6] text-[#45628D]',
+  Incidencia: 'bg-[#FFEDD5] text-[#C2410C]', Excepción: 'bg-[#FFEDD5] text-[#C2410C]', Anular: 'bg-[#EEF2F6] text-[#45628D]', Revisar: VERDE, Descartar: 'bg-[#EEF2F6] text-[#45628D]',
 }
 
 const MAXIMO_CAMBIOS = 8
