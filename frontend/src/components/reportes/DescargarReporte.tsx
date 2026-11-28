@@ -5,6 +5,7 @@ import {
   type FiltrosReporte, type FormatoReporte, type PestanaReporte, type Tabla,
 } from '../../services/exportarReporteService'
 import VistaPreviaDescarga, { type FormatoDescarga } from '../ui/VistaPreviaDescarga'
+import { guardarArchivo } from '../../services/descargas'
 
 const FORMATOS: FormatoDescarga[] = ['pdf', 'xlsx']
 
@@ -46,7 +47,12 @@ export default function DescargarReporte({ pestana, filtros, onError, grupo }: {
   }
   const obtener = useCallback(async (formato: FormatoDescarga) => {
     if (!previa) throw new Error('Sin reporte')
-    return archivoDelReporte(await previa.tablas, formato as FormatoReporte, previa.filtros, previa.tituloGrupo)
+    return archivoDelReporte(await previa.tablas, formato as FormatoReporte, previa.filtros, previa.tituloGrupo, true)
+  }, [previa])
+  // Al descargar se pide de nuevo sin la marca de vista previa: así queda en el historial de operaciones.
+  const alDescargar = useCallback(async (formato: FormatoDescarga) => {
+    if (!previa) return
+    guardarArchivo(await archivoDelReporte(await previa.tablas, formato as FormatoReporte, previa.filtros, previa.tituloGrupo))
   }, [previa])
   const obtenerCsv = useCallback(async () => {
     if (!previa) throw new Error('Sin reporte')
@@ -87,7 +93,7 @@ export default function DescargarReporte({ pestana, filtros, onError, grupo }: {
         </div>
       )}
       <VistaPreviaDescarga open={previa !== null} titulo={previa?.titulo ?? ''} formatos={FORMATOS} inicial={previa?.formato}
-        obtener={obtener} obtenerCsv={obtenerCsv} onClose={cerrar} mensajeError={mensajeError} />
+        obtener={obtener} obtenerCsv={obtenerCsv} onClose={cerrar} mensajeError={mensajeError} alDescargar={alDescargar} />
     </div>
   )
 }

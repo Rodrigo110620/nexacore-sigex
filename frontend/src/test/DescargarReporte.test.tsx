@@ -32,10 +32,12 @@ describe('Descargar reporte', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(await screen.findByText('Vista del PDF')).toBeInTheDocument()
     expect(tablasDelReporte).toHaveBeenCalledWith(['expulsiones'], filtros)
-    expect(archivoDelReporte).toHaveBeenCalledWith(tablas, 'pdf', filtros, undefined)
+    // La vista previa se pide marcada (no queda en el historial); al descargar se pide sin la marca y sí queda.
+    expect(archivoDelReporte).toHaveBeenCalledWith(tablas, 'pdf', filtros, undefined, true)
     expect(guardarArchivo).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: /Descargar PDF/ }))
-    expect(guardarArchivo).toHaveBeenCalledWith(expect.objectContaining({ nombre: 'reporte.pdf' }))
+    await waitFor(() => expect(guardarArchivo).toHaveBeenCalledWith(expect.objectContaining({ nombre: 'reporte.pdf' })))
+    expect(archivoDelReporte).toHaveBeenLastCalledWith(tablas, 'pdf', filtros, undefined)
   })
 
   it('el Excel muestra sus primeras filas y se puede cambiar de formato sin volver a pedir los datos', async () => {
@@ -65,7 +67,7 @@ describe('Descargar reporte', () => {
     expect(screen.getAllByRole('menuitem')).toHaveLength(2)
     fireEvent.click(screen.getByRole('checkbox', { name: /Incluir todo «Incidencias»/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: /PDF/ }))
-    await waitFor(() => expect(archivoDelReporte).toHaveBeenCalledWith(tablas, 'pdf', filtros, 'Incidencias'))
+    await waitFor(() => expect(archivoDelReporte).toHaveBeenCalledWith(tablas, 'pdf', filtros, 'Incidencias', true))
     expect(tablasDelReporte).toHaveBeenCalledWith(['intentos', 'expulsiones'], filtros)
     expect(screen.getByRole('dialog')).toHaveTextContent('Reporte: Incidencias')
   })

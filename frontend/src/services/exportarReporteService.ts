@@ -129,17 +129,19 @@ export async function tablasDelReporte(pestanas: PestanaReporte[], f: FiltrosRep
 }
 
 /** El archivo (PDF o Excel) armado en el servidor, sin guardarlo: la pantalla lo muestra antes de descargar. */
-export async function archivoDelReporte(tablas: Tabla[], formato: FormatoReporte, f: FiltrosReporte, tituloGrupo?: string): Promise<Archivo> {
+export async function archivoDelReporte(tablas: Tabla[], formato: FormatoReporte, f: FiltrosReporte, tituloGrupo?: string, vistaPrevia = false): Promise<Archivo> {
+  // vistaPrevia: el backend no lo registra en el historial (se registra al descargar).
+  const params = vistaPrevia ? { vistaPrevia: true } : undefined
   if (tituloGrupo) {
     const secciones = tablas.map((t) => ({ titulo: t.titulo, filtros: [], columnas: t.columnas, filas: t.filas.slice(0, 5000) }))
     const { data, headers } = await api.post<Blob>(`/reportes/exportar-grupo.${formato}`, { titulo: tituloGrupo, filtros: filtrosTexto(f), secciones },
-      { responseType: 'blob', timeout: 2 * 60 * 1000 })
+      { responseType: 'blob', timeout: 2 * 60 * 1000, params })
     return { blob: data, nombre: nombreDe(headers, formato) }
   }
   const t = tablas[0]
   const { data, headers } = await api.post<Blob>(`/reportes/exportar.${formato}`,
     { titulo: t.titulo, filtros: filtrosTexto(f), columnas: t.columnas, filas: t.filas.slice(0, 5000) },
-    { responseType: 'blob', timeout: 2 * 60 * 1000 })
+    { responseType: 'blob', timeout: 2 * 60 * 1000, params })
   return { blob: data, nombre: nombreDe(headers, formato) }
 }
 
