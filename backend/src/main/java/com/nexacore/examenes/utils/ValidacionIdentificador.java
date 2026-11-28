@@ -10,6 +10,7 @@ public final class ValidacionIdentificador {
 
     public static final int DIGITOS_CODIGO = 9;
     public static final int DIGITOS_CI = 8;
+    public static final int DIGITOS_CI_MIN = 7;
 
     private static final Pattern SOLO_DIGITOS = Pattern.compile("[0-9]+");
     private static final Pattern SOLO_CEROS = Pattern.compile("0+");
@@ -35,7 +36,9 @@ public final class ValidacionIdentificador {
 
     /** @throws IllegalArgumentException con el motivo si el C.I. no es válido (400) */
     public static void validarCi(String valor) {
-        validarDigitos(valor, "El C.I.", DIGITOS_CI);
+        // 7 u 8 dígitos, como al registrar al estudiante (ReglasEstudiante.CI): con 8 exactos no se encontraba en la
+        // puerta a quien tiene un C.I. de 7.
+        validarDigitos(valor, "El C.I.", valor != null && valor.length() == DIGITOS_CI_MIN ? DIGITOS_CI_MIN : DIGITOS_CI);
     }
 
     /**
@@ -70,7 +73,9 @@ public final class ValidacionIdentificador {
             throw new IllegalArgumentException(campo + " no puede contener puntos, comas ni caracteres especiales");
         }
         if (valor.length() != digitos) {
-            throw new IllegalArgumentException(campo + " debe tener exactamente " + digitos + " dígitos");
+            throw new IllegalArgumentException(digitos == DIGITOS_CI
+                    ? campo + " debe tener 7 u 8 dígitos"
+                    : campo + " debe tener exactamente " + digitos + " dígitos");
         }
         if (SOLO_CEROS.matcher(valor).matches()) {
             throw new IllegalArgumentException(campo + " no puede ser solo ceros");
