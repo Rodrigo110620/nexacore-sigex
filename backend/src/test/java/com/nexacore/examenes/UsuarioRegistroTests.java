@@ -86,8 +86,9 @@ class UsuarioRegistroTests {
         estudianteRepository.saveAndFlush(est);
         try {
             // Si no, el estudiante ya no podría activar su cuenta («Ya existe una cuenta con tu correo o tu CI»).
+            // El correo de un estudiante (@est.umss.edu) no sirve para el personal: lo rechaza el dominio.
             assertThatThrownBy(() -> usuarioService.registrar(request("209990001@est.umss.edu", "1112223")))
-                    .isInstanceOf(EmailDuplicadoException.class).hasMessageContaining("es de un estudiante");
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("@est.umss.edu es solo para las cuentas de estudiantes");
             assertThatThrownBy(() -> usuarioService.registrar(request("eva.docente@umss.edu", "8887776")))
                     .isInstanceOf(CiDuplicadoException.class).hasMessageContaining("es de un estudiante");
             // Editar sin cambiar el correo ni el CI sigue funcionando.
@@ -122,5 +123,24 @@ class UsuarioRegistroTests {
         when(emailService.enviarPasswordTemporal(anyString(), anyString(), anyString())).thenReturn(false);
         RegisterUserResponse r = usuarioService.registrar(request("ana@umss.edu.bo", "1234567"));
         assertThat(r.mensaje()).contains("deshabilitado");
+    }
+
+    @org.junit.jupiter.api.Test
+    void elPersonalNuevoUsaElDominioDelPersonalYLasCuentasAntiguasSeConservan() {
+        assertThatThrownBy(() -> usuarioService.registrar(request("nuevo.control@est.umss.edu", "5554443")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("@umss.edu");
+        assertThatThrownBy(() -> usuarioService.registrar(request("nuevo.control@est.umss.edu.bo", "5554443")))
+                .isInstanceOf(IllegalArgumentException.class);
+        var conBo = usuarioService.registrar(request("nuevo.control@umss.edu.bo", "5554443"));
+        // Cuenta antigua del personal con @est.umss.edu: se edita sin cambiarle el correo, pero no se pasa a ese dominio.
+        var antigua = usuarioService.registrar(request("antigua.control@umss.edu", "5554442"));
+        var fila = usuarioRepository.findById(antigua.id()).orElseThrow();
+        fila.setEmail("antigua.control@est.umss.edu");
+        usuarioRepository.saveAndFlush(fila);
+        usuarioService.actualizar(antigua.id(), new RegisterUserRequest("Antigua", "Control", "5554442",
+                "antigua.control@est.umss.edu", "ADMIN", true, false, null));
+        assertThatThrownBy(() -> usuarioService.actualizar(conBo.id(), new RegisterUserRequest("Nuevo", "Control", "5554443",
+                "nuevo.control@est.umss.edu", "ADMIN", true, false, null)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

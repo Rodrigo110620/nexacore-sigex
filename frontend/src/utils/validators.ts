@@ -200,6 +200,15 @@ export const validateEmail = (value: string): string => {
   return ''
 }
 
+/** El personal (ADMIN, DOCENTE, CONTROL y roles extra) usa @umss.edu o @umss.edu.bo; @est.umss.edu es de los estudiantes. */
+export const MSG_DOMINIO_PERSONAL = 'El personal usa su correo @umss.edu (o @umss.edu.bo); @est.umss.edu es solo para las cuentas de estudiantes'
+
+export const validateStaffEmail = (value: string): string => {
+  const error = validateEmail(value)
+  if (error) return error
+  return /@umss\.edu(?:\.bo)?$/i.test(value.trim()) ? '' : MSG_DOMINIO_PERSONAL
+}
+
 /** El correo del estudiante es su código SIS en el dominio de estudiantes: 201904725@est.umss.edu. */
 export const correoDelCodigoSis = (codigoSis: string): string => `${codigoSis.trim()}@${ALLOWED_EMAIL_DOMAIN}`
 
@@ -284,7 +293,7 @@ export const validateForm = (form: RegisterUserFormState): FormErrors => {
   const documentoError = validateDocumento(form.documento)
   if (documentoError) errors.documento = documentoError
 
-  const emailError = validateEmail(form.email)
+  const emailError = validateStaffEmail(form.email)
   if (emailError) errors.email = emailError
 
   const rolError = validateRol(form.rol)

@@ -16,7 +16,7 @@ import {
   sanitizeNombreInput,
   validateApellidos,
   validateDocumento,
-  validateEmail,
+  validateStaffEmail,
   validateForm,
   validateNombre,
   validateRol,
@@ -123,7 +123,8 @@ export default function EditUserModal({ isOpen, onClose, user, onSaveSuccess }: 
   if (field === 'nombre') error = validateNombre(value);
   if (field === 'apellidos') error = validateApellidos(value);
   if (field === 'documento') error = validateDocumento(value);
-  if (field === 'email') error = validateEmail(value);
+  // Una cuenta antigua con @est.umss.edu se edita sin cambiar el correo: solo se valida si lo cambian.
+  if (field === 'email' && value.trim().toLowerCase() !== user?.email?.toLowerCase()) error = validateStaffEmail(value);
   if (field === 'rol') error = validateRol(value);
 
   if (error) setErrors({ ...errors, [field]: error });

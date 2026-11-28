@@ -116,6 +116,7 @@ public class UsuarioService {
         if (conMaterias) docenteMateriaService.validar(request.idMaterias());
         if (conMaterias) docenteMateriaService.validarGrupos(null, request.idMaterias(), request.grupos());
         String email = normalizarEmail(request.email());
+        dominioDelPersonal(email);
         String ci = request.ci().trim();
         if (usuarioRepository.findByEmail(email).isPresent()) {
             throw new EmailDuplicadoException(email);
@@ -188,6 +189,8 @@ public class UsuarioService {
         Usuario usuario = buscarUsuarioDelPersonal(id);
         // 2. Validar si el correo o el CI cambiaron y ya pertenecen a otro usuario
         String email = normalizarEmail(request.email());
+        // Una cuenta del personal creada antes con @est.umss.edu sigue igual; solo no se puede pasar a ese dominio.
+        if (!usuario.getEmail().equalsIgnoreCase(email)) dominioDelPersonal(email);
         String ci = request.ci().trim();
         if (!usuario.getEmail().equalsIgnoreCase(email)
                 && usuarioRepository.findByEmail(email).isPresent()) {
@@ -466,6 +469,17 @@ public class UsuarioService {
      * Elimina espacios extremos, colapsa espacios dobles y rechaza la misma letra repetida.
      */
     /** Los correos se guardan en minúsculas: "Ana@UMSS.edu.bo" y "ana@umss.edu.bo" son el mismo usuario. */
+    /** Dominios del personal: @umss.edu y @umss.edu.bo. El de estudiantes (@est.umss.edu) es solo de su cuenta. */
+    public static final String MSG_DOMINIO_PERSONAL =
+            "El personal usa su correo @umss.edu (o @umss.edu.bo); @est.umss.edu es solo para las cuentas de estudiantes.";
+
+    static void dominioDelPersonal(String email) {
+        String dominio = email == null ? "" : email.substring(email.lastIndexOf('@') + 1).toLowerCase(Locale.ROOT);
+        if (!dominio.equals("umss.edu") && !dominio.equals("umss.edu.bo")) {
+            throw new IllegalArgumentException(MSG_DOMINIO_PERSONAL);
+        }
+    }
+
     private static String normalizarEmail(String valor) {
         return valor.trim().toLowerCase(Locale.ROOT);
     }

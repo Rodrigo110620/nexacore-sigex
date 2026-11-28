@@ -58,19 +58,19 @@ class ImportacionUsuariosServiceTests {
     @Test
     void importaCsvDeExcelConBomYPuntoYComa() {
         var result = service.importar(csv("﻿nombre;apellidos;ci;email;rol;estado\n"
-            + "María;González Flores;7489210;Maria.Gonzalez@est.umss.edu;docente;inactivo\n"));
+            + "María;González Flores;7489210;Maria.Gonzalez@umss.edu;docente;inactivo\n"));
 
         assertEquals(1, result.insertados());
         assertEquals(0, result.ignorados());
         verify(usuarioService).registrar(argThat((RegisterUserRequest r) ->
-            r.email().equals("maria.gonzalez@est.umss.edu") && r.rol().equals("DOCENTE")
+            r.email().equals("maria.gonzalez@umss.edu") && r.rol().equals("DOCENTE")
                 && Boolean.FALSE.equals(r.activo()) && Boolean.TRUE.equals(r.notificarEmail())));
     }
 
     @Test
     void estadoVacioEsActivoYLaColumnaIdDelExportSeIgnora() {
         var result = service.importar(csv("id;nombre;apellidos;ci;email;rol;estado\n"
-            + "99;Ana;Rojas Vidal;6512340;ana.rojas@est.umss.edu;CONTROL;\n"));
+            + "99;Ana;Rojas Vidal;6512340;ana.rojas@umss.edu;CONTROL;\n"));
 
         assertEquals(1, result.insertados());
         verify(usuarioService).registrar(argThat((RegisterUserRequest r) -> Boolean.TRUE.equals(r.activo())));
@@ -80,7 +80,7 @@ class ImportacionUsuariosServiceTests {
     void reportaFilasInvalidasSinGuardarlasYSigueConLasDemas() {
         var result = service.importar(csv(ENCABEZADO
             + "Ana;Rojas;123;ana@gmail.com;ADMIN\n".replace(';', ',')
-            + "Luis,Pérez Soto,7654321,luis.perez@est.umss.edu,CONTROL\n"));
+            + "Luis,Pérez Soto,7654321,luis.perez@umss.edu,CONTROL\n"));
 
         assertEquals(1, result.insertados());
         assertEquals(1, result.ignorados());
@@ -93,13 +93,13 @@ class ImportacionUsuariosServiceTests {
     @Test
     void detectaCorreoYCiRepetidosEnElArchivo() {
         var result = service.importar(csv(ENCABEZADO
-            + "Ana,Rojas Vidal,6512340,ana.rojas@est.umss.edu,ADMIN\n"
-            + "Ana,Rojas Paz,7777777,ANA.ROJAS@est.umss.edu,ADMIN\n"
+            + "Ana,Rojas Vidal,6512340,ana.rojas@umss.edu,ADMIN\n"
+            + "Ana,Rojas Paz,7777777,ANA.ROJAS@umss.edu,ADMIN\n"
             + "Leo,Mena Cruz,6512340,leo.mena@est.umss.edu,ADMIN\n"));
 
         assertEquals(1, result.insertados());
         assertEquals(2, result.ignorados());
-        assertTrue(result.errores().get(0).contains("correo ana.rojas@est.umss.edu está repetido"));
+        assertTrue(result.errores().get(0).contains("correo ana.rojas@umss.edu está repetido"));
         assertTrue(result.errores().get(1).contains("CI 6512340 está repetido"));
     }
 
@@ -111,7 +111,7 @@ class ImportacionUsuariosServiceTests {
             .thenThrow(new RolInvalidoException("JEFE"));
 
         var result = service.importar(csv("nombre,apellidos,ci,email,rol,estado\n"
-            + "Ana,Rojas Vidal,6512340,ana.rojas@est.umss.edu,ADMIN,suspendido\n"
+            + "Ana,Rojas Vidal,6512340,ana.rojas@umss.edu,ADMIN,suspendido\n"
             + "Dina,Ugarte Paz,7000001,dup.user@est.umss.edu,ADMIN,\n"
             + "Raul,Vega Rios,7000002,raul.vega@est.umss.edu,jefe,\n"));
 
