@@ -85,7 +85,8 @@ describe('controlOfflineService', () => {
 
     expect(api.post).toHaveBeenCalledWith('/control-ingresos/expulsar', expect.objectContaining({ idEstudiante: 10 }))
     expect(api.post).toHaveBeenCalledWith('/control-ingresos/20/11/reasignar', expect.objectContaining({ idAmbienteDestino: 7 }))
-    expect(api.post).toHaveBeenCalledWith('/control-ingresos/salida', { idEstudiante: 12, idExamen: 20 })
+    // Una salida pendiente de antes (sin hora) se envía con la hora en que se guardó.
+    expect(api.post).toHaveBeenCalledWith('/control-ingresos/salida', { idEstudiante: 12, idExamen: 20, fechaHoraDispositivo: expect.any(String) })
     expect(operacionesControlPendientes()).toEqual([])
   })
 })

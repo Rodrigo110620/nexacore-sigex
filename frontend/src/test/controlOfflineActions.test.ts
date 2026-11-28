@@ -39,7 +39,7 @@ describe('acciones adicionales del control sin conexión', () => {
     await expect(registrarSalida(10, 20)).resolves.toMatchObject({ pendienteSincronizacion: true })
 
     expect(operacionesControlPendientes()).toEqual([
-      expect.objectContaining({ tipo: 'SALIDA', payload: { idEstudiante: 10, idExamen: 20 } }),
+      expect.objectContaining({ tipo: 'SALIDA', payload: { idEstudiante: 10, idExamen: 20, fechaHoraDispositivo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/) } }),
     ])
   })
 })

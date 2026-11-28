@@ -78,6 +78,15 @@ public class SalidaExamenService {
 
     @Transactional
     public SalidaResponse registrar(Integer idExamen, Integer idEstudiante, String email) {
+        return registrar(idExamen, idEstudiante, email, null);
+    }
+
+    /**
+     * Con la hora del dispositivo (salida marcada sin conexión que llega después) se guarda esa hora, como el ingreso:
+     * nunca antes del ingreso ni después de ahora (un reloj adelantado no la corre al futuro).
+     */
+    @Transactional
+    public SalidaResponse registrar(Integer idExamen, Integer idEstudiante, String email, String fechaHoraDispositivo) {
         sesionExamenService.bloquearContexto(idExamen);
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new ControlIngresoException(HttpStatus.UNAUTHORIZED, "No se encontró el usuario autenticado"));
@@ -100,12 +109,30 @@ public class SalidaExamenService {
         if (expulsionRepository.expulsadoEnSesionActual(idEstudiante, idExamen, sesionExamenService.ultimoCierre(idExamen))) {
             throw new ControlIngresoException(HttpStatus.CONFLICT, "El estudiante fue expulsado: no se registra su salida");
         }
-        LocalDateTime ahora = asistenciaRepository.obtenerFechaHoraServidor();
+        LocalDateTime ahora = momentoDeLaSalida(fechaHoraDispositivo,
+                ((Timestamp) filas.get(0).get("fecha_hora_ingreso")).toLocalDateTime(),
+                asistenciaRepository.obtenerFechaHoraServidor());
         jdbc.update("""
                 UPDATE asistencia_examen SET fecha_hora_salida = :ahora, id_usuario_salida = :usuario
                 WHERE id_examen = :examen AND id_estudiante = :estudiante
                 """, p.addValue("ahora", Timestamp.valueOf(ahora)).addValue("usuario", usuario.getId()));
         notificacionService.emitirCambio(NotificacionService.CAMBIO_INGRESO, idExamen, idEstudiante);
         return new SalidaResponse(idEstudiante, idExamen, ahora);
+    }
+
+    public static LocalDateTime momentoDeLaSalida(String fechaHoraDispositivo, LocalDateTime ingreso, LocalDateTime servidor) {
+        if (fechaHoraDispositivo == null || fechaHoraDispositivo.isBlank()) return servidor;
+        LocalDateTime hora;
+        try {
+            hora = java.time.OffsetDateTime.parse(fechaHoraDispositivo).toLocalDateTime();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ControlIngresoException(HttpStatus.BAD_REQUEST, "La hora del dispositivo no es válida.");
+        }
+        if (hora.isBefore(servidor.minusHours(24))) {
+            throw new ControlIngresoException(HttpStatus.BAD_REQUEST,
+                    "La hora del dispositivo difiere demasiado de la hora actual. Corrige la fecha y hora del dispositivo.");
+        }
+        if (hora.isAfter(servidor)) return servidor;
+        return hora.isBefore(ingreso) ? ingreso : hora;
     }
 }

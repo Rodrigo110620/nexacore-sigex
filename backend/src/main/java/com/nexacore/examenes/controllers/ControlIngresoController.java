@@ -70,7 +70,7 @@ public class ControlIngresoController {
     @PostMapping("/salida")
     public com.nexacore.examenes.dto.SalidaResponse registrarSalida(
             @Valid @RequestBody com.nexacore.examenes.dto.SalidaRequest request, Authentication authentication) {
-        var r = salidaExamenService.registrar(request.idExamen(), request.idEstudiante(), authentication.getName());
+        var r = salidaExamenService.registrar(request.idExamen(), request.idEstudiante(), authentication.getName(), request.fechaHoraDispositivo());
         auditoria.registrar("SALIDA_REGISTRADA", com.nexacore.examenes.services.AuditoriaService.datos("idExamen", request.idExamen(), "idEstudiante", request.idEstudiante()));
         return r;
     }

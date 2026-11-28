@@ -202,7 +202,11 @@ function solicitudOperacion(operacion: OperacionControlPendiente) {
     case 'AUTORIZAR': return api.post('/control-ingresos/autorizar', payload)
     case 'DENEGAR': return api.post('/control-ingresos/denegar', payload)
     case 'EXPULSAR': return api.post('/control-ingresos/expulsar', payload)
-    case 'SALIDA': return api.post('/control-ingresos/salida', payload)
+    // Las salidas pendientes de antes de este cambio no traen la hora: sirve la hora en que se guardaron.
+    case 'SALIDA': return api.post('/control-ingresos/salida', {
+      ...payload,
+      fechaHoraDispositivo: (payload as { fechaHoraDispositivo?: string }).fechaHoraDispositivo ?? horaLocalDelDispositivo(new Date(operacion.creadaEn)),
+    })
     case 'REASIGNAR': {
       const reasignacion = payload as ReasignarOfflinePayload
       return api.post(`/control-ingresos/${reasignacion.idExamen}/${reasignacion.idEstudiante}/reasignar`, {
