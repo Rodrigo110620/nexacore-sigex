@@ -46,11 +46,14 @@ class UsuarioRegistroTests {
             rol.setNombre("ADMIN");
             rolRepository.save(rol);
         }
-        when(emailService.enviarPasswordTemporal(anyString(), anyString(), anyString())).thenReturn(true);
+        when(emailService.enviarAcceso(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyLong())).thenReturn(true);
     }
+
+    @Autowired com.nexacore.examenes.repositories.PasswordResetTokenRepository enlaces;
 
     @AfterEach
     void limpiar() {
+        enlaces.deleteAll();
         usuarioRolRepository.deleteAll();
         usuarioRepository.deleteAll();
     }
@@ -111,7 +114,7 @@ class UsuarioRegistroTests {
 
     @Test
     void siNoSaleElCorreoNoQuedaElUsuario() {
-        when(emailService.enviarPasswordTemporal(anyString(), anyString(), anyString()))
+        when(emailService.enviarAcceso(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyLong()))
                 .thenThrow(new CorreoNoEnviadoException("ana@umss.edu.bo"));
         assertThatThrownBy(() -> usuarioService.registrar(request("ana@umss.edu.bo", "1234567")))
                 .isInstanceOf(CorreoNoEnviadoException.class);
@@ -120,7 +123,7 @@ class UsuarioRegistroTests {
 
     @Test
     void conCorreoDeshabilitadoLoDiceEnLaRespuesta() {
-        when(emailService.enviarPasswordTemporal(anyString(), anyString(), anyString())).thenReturn(false);
+        when(emailService.enviarAcceso(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyLong())).thenReturn(false);
         RegisterUserResponse r = usuarioService.registrar(request("ana@umss.edu.bo", "1234567"));
         assertThat(r.mensaje()).contains("deshabilitado");
     }
@@ -152,5 +155,37 @@ class UsuarioRegistroTests {
         assertThat(usuarioService.correoSugerido("Ana", "Pérez Quispe")).isEqualTo("ana.perez2@umss.edu");
         usuarioService.registrar(request("ana.perez2@umss.edu", "4445557"));
         assertThat(usuarioService.correoSugerido("ANA", "perez")).isEqualTo("ana.perez3@umss.edu");
+    }
+
+    @org.junit.jupiter.api.Test
+    void alRegistrarSeEnviaUnEnlaceDeUnSoloUsoYNoUnaContrasena() {
+        var r = usuarioService.registrar(request("enlace.nuevo@umss.edu", "6667778"));
+        var token = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(emailService).enviarAcceso(org.mockito.ArgumentMatchers.eq("enlace.nuevo@umss.edu"),
+                anyString(), token.capture(), org.mockito.ArgumentMatchers.eq(72L));
+        assertThat(r.mensaje()).contains("enlace").contains("72 horas");
+        // Solo se guarda el hash del enlace, y vence en unas 72 h.
+        var fila = enlaces.findByTokenHashAndUsedAtIsNull(com.nexacore.examenes.services.EnlaceAccesoService.hash(token.getValue())).orElseThrow();
+        assertThat(fila.getExpiresAt()).isBetween(java.time.LocalDateTime.now().plusHours(71), java.time.LocalDateTime.now().plusHours(73));
+    }
+
+    @org.junit.jupiter.api.Test
+    void reenviarAccesoAnulaElEnlaceAnteriorYSoloSirveConCuentasActivas() {
+        var r = usuarioService.registrar(request("reenviar.acceso@umss.edu", "6667779"));
+        var primero = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(emailService).enviarAcceso(anyString(), anyString(), primero.capture(), org.mockito.ArgumentMatchers.anyLong());
+
+        assertThat(usuarioService.reenviarAcceso(r.id())).contains("reenviar.acceso@umss.edu").contains("72 horas");
+        var segundo = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(emailService, org.mockito.Mockito.times(2)).enviarAcceso(anyString(), anyString(), segundo.capture(), org.mockito.ArgumentMatchers.anyLong());
+        String nuevo = segundo.getAllValues().get(1);
+        assertThat(nuevo).isNotEqualTo(primero.getValue());
+        assertThat(enlaces.findByTokenHashAndUsedAtIsNull(com.nexacore.examenes.services.EnlaceAccesoService.hash(primero.getValue()))).isEmpty();
+        assertThat(enlaces.findByTokenHashAndUsedAtIsNull(com.nexacore.examenes.services.EnlaceAccesoService.hash(nuevo))).isPresent();
+
+        var fila = usuarioRepository.findById(r.id()).orElseThrow();
+        fila.setEstado("inactivo");
+        usuarioRepository.saveAndFlush(fila);
+        assertThatThrownBy(() -> usuarioService.reenviarAcceso(r.id())).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("inactiva");
     }
 }

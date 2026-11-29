@@ -71,6 +71,7 @@ class HistorialPresentacion {
         tipo("USUARIOS_IMPORTADOS", "Usuarios", "Importar");
         tipo("MATERIAS_ASIGNADAS", "Usuarios", "Asignar");
         tipo("CONTRASENA_CAMBIADA", "Usuarios", "Editar");
+        tipo("ACCESO_REENVIADO", "Usuarios", "Reenviar");
         tipo("MI_FOTO_CAMBIADA", "Usuarios", "Editar");
         tipo("MI_FOTO_QUITADA", "Usuarios", "Eliminar");
         tipo("AMBIENTE_CREADO", "Ambientes", "Crear");
@@ -253,6 +254,7 @@ class HistorialPresentacion {
                         + " al docente", null, materias);
             }
             case "CONTRASENA_CAMBIADA" -> new Vista("Su cuenta", "Cambió su contraseña", null, List.of());
+            case "ACCESO_REENVIADO" -> new Vista(texto(d, "nombre"), "Le reenvió el enlace para crear su contraseña a " + texto(d, "email"), null, List.of());
             case "MI_FOTO_CAMBIADA" -> new Vista("Su cuenta", "Cambió su foto de perfil", null, List.of());
             case "MI_FOTO_QUITADA" -> new Vista("Su cuenta", "Quitó su foto de perfil", null, List.of());
             case "AYUDA_ATENDIDA" -> new Vista(texto(d, "nombre"),

@@ -1,6 +1,7 @@
 import { X, Info, Check, CircleAlert, Mail, Dot, UserRoundPen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import api from '../../services/api';
+import { reenviarAcceso } from '../../services/userService';
 import PersonalInfoSection from '../admin/PersonalInfoSection';
 import { ConfirmDiscardDialog } from '../examenes/ExamFormDialogs';
 import CredentialsSection from '../admin/CredentialsSection';
@@ -62,6 +63,8 @@ export default function EditUserModal({ isOpen, onClose, user, onSaveSuccess }: 
   const [success, setSuccess] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [descartar, setDescartar] = useState(false);
+  // «Reenviar acceso»: enlace nuevo para crear la contraseña (p. ej. si el correo no le llegó o se corrigió).
+  const [reenvio, setReenvio] = useState<{ estado: 'enviando' | 'ok' | 'error'; mensaje?: string } | null>(null);
   // IMP-12: materias del docente (null mientras se cargan o si no es docente).
   const [materias, setMaterias] = useState<MateriaDto[] | null>(null);
   const [materiasIniciales, setMateriasIniciales] = useState<MateriaDto[]>([]);
@@ -302,6 +305,27 @@ export default function EditUserModal({ isOpen, onClose, user, onSaveSuccess }: 
                 showPasswordNotice={false}
               />
             </div>
+
+            {user && user.estado === 'activo' && (
+              <div className="mt-4 flex flex-col gap-2 rounded-lg border border-[#D8E3F5] bg-[#F8FBFF] p-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-[#45628D]">¿No le llegó el correo o se le venció el enlace? Le enviamos uno nuevo a <span className="font-semibold text-[#011140]">{user.email}</span>; los anteriores dejan de servir. Si corriges el correo, guarda los cambios primero.</p>
+                <button type="button" disabled={reenvio?.estado === 'enviando'}
+                  onClick={async () => {
+                    setReenvio({ estado: 'enviando' })
+                    try { setReenvio({ estado: 'ok', mensaje: await reenviarAcceso(Number(user.id)) }) }
+                    catch (err) {
+                      const msg = (err as { response?: { data?: { mensaje?: string } } }).response?.data?.mensaje
+                      setReenvio({ estado: 'error', mensaje: msg ?? 'No se pudo reenviar el acceso. Intenta de nuevo.' })
+                    }
+                  }}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#0439D9] px-3 py-2 text-xs font-semibold text-[#0439D9] hover:bg-[#EEF3FF] disabled:opacity-60">
+                  <Mail size={14} aria-hidden="true" />{reenvio?.estado === 'enviando' ? 'Enviando…' : 'Reenviar acceso'}
+                </button>
+              </div>
+            )}
+            {reenvio?.mensaje && (
+              <p role={reenvio.estado === 'error' ? 'alert' : 'status'} className={`mt-2 rounded-lg p-2.5 text-xs font-semibold ${reenvio.estado === 'error' ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-800'}`}>{reenvio.mensaje}</p>
+            )}
 
             {esDocente && (
               <>

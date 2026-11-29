@@ -11,6 +11,8 @@ export default function ResetPasswordPage() {
   const isMobile = useIsMobileDevice()
   const [searchParams] = useSearchParams()
   const token = useMemo(() => searchParams.get('token')?.trim() ?? '', [searchParams])
+  // ?nuevo=1: enlace de una cuenta nueva del personal (o «Reenviar acceso»): se crea la contraseña, vale 72 horas.
+  const cuentaNueva = searchParams.get('nuevo') === '1'
 
   const [passwordNueva, setPasswordNueva] = useState('')
   const [passwordConfirmacion, setPasswordConfirmacion] = useState('')
@@ -104,10 +106,12 @@ export default function ResetPasswordPage() {
                   <Clock3 size={20} />
                 </span>
                 <h1 className="mt-4 text-2xl font-extrabold text-[#092068]">Este enlace ya no es válido</h1>
-                <p className="mt-2 text-sm text-gray-500">El enlace venció (es válido 30 minutos) o ya fue usado.</p>
+                <p className="mt-2 text-sm text-gray-500">{cuentaNueva ? 'El enlace venció (es válido 72 horas) o ya fue usado.' : 'El enlace venció (es válido 30 minutos) o ya fue usado.'}</p>
                 <p className="mt-5 flex items-start gap-2 rounded-xl border border-[#FDE7B0] bg-[#FFFBEB] p-3 text-xs text-[#B45309]">
                   <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  Por seguridad, este enlace ya no permite cambiar tu contraseña. Solicita uno nuevo para continuar.
+                  {cuentaNueva
+                    ? 'Pide al administrador que te reenvíe el acceso, o solicita un enlace nuevo con tu correo.'
+                    : 'Por seguridad, este enlace ya no permite cambiar tu contraseña. Solicita uno nuevo para continuar.'}
                 </p>
                 <Link to="/forgot-password"
                   className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0439D9] text-sm font-bold text-white transition-colors hover:bg-[#0027a2]">
@@ -128,9 +132,9 @@ export default function ResetPasswordPage() {
               </div>
             ) : (
             <div className={cardClass}>
-              <h1 className="text-2xl font-extrabold text-[#092068]">Restablecer contraseña</h1>
+              <h1 className="text-2xl font-extrabold text-[#092068]">{cuentaNueva ? 'Crea tu contraseña' : 'Restablecer contraseña'}</h1>
               <p className="mt-3 text-sm text-gray-500">
-                Elige una contraseña nueva para tu cuenta SIGEX.
+                {cuentaNueva ? 'Bienvenido a SIGEX. Elige la contraseña con la que vas a entrar.' : 'Elige una contraseña nueva para tu cuenta SIGEX.'}
               </p>
 
 

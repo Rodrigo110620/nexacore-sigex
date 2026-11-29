@@ -53,7 +53,7 @@ export interface ImportarUsuariosResponse {
   errores: string[]
 }
 
-/** Registra usuarios desde un CSV; cada uno recibe su contraseña temporal por correo. */
+/** Registra usuarios desde un CSV; cada uno recibe por correo un enlace para crear su contraseña. */
 export async function importarUsuarios(file: File): Promise<ImportarUsuariosResponse> {
   const formData = new FormData()
   formData.append('file', file)
@@ -67,6 +67,12 @@ export async function importarUsuarios(file: File): Promise<ImportarUsuariosResp
 }
 
 /** Plantilla vacía con las columnas de la importación y una fila de ejemplo. */
+/** Envía un enlace nuevo (72 h, un solo uso) para crear la contraseña; los anteriores dejan de servir. */
+export async function reenviarAcceso(id: number): Promise<string> {
+  const { data } = await api.post<{ mensaje: string }>(`/usuarios/${id}/reenviar-acceso`)
+  return data.mensaje
+}
+
 /** nombre.apellido@umss.edu libre (2, 3… si ya existe), a partir del nombre: el correo del personal no se escribe a mano. */
 export async function sugerirCorreo(nombre: string, apellidos: string): Promise<string> {
   const { data } = await api.get<{ email: string }>('/usuarios/correo-sugerido', { params: { nombre, apellidos } })

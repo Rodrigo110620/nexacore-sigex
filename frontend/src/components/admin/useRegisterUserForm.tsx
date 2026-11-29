@@ -317,7 +317,7 @@ export function useRegisterUserForm(onSuccess?: () => void): UseRegisterUserForm
           setGeneralError(data?.mensaje ?? 'Verifica los datos ingresados.');
         }
       } else if (status === 503) {
-        // El correo con la clave temporal no salió: el backend no registró al usuario.
+        // El correo con el enlace de acceso no salió: el backend no registró al usuario.
         setGeneralError(data?.mensaje ?? 'No se pudo enviar el correo. El usuario no fue registrado.');
       } else if (status === 403) {
         setGeneralError('No tienes permisos para registrar usuarios.');
