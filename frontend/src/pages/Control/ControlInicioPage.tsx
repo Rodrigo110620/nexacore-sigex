@@ -187,16 +187,19 @@ function Indicadores({ datos, horaActual }: { datos: InicioControl; horaActual: 
   return (
     <section aria-label="Mis indicadores de hoy" className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
       {items.map(({ titulo, valor, icono: Icono, color, fondo, serie: s, linea, pie }) => (
-        <article key={titulo} aria-label={titulo} className={`${TARJETA} flex min-w-0 flex-col gap-2 p-3.5 sm:p-4`}>
-          <span className={`inline-flex h-9 w-9 items-center justify-center rounded-[11px] bg-gradient-to-br ${fondo} ${color}`}>
-            <Icono size={18} aria-hidden="true" />
-          </span>
-          <p className="text-[26px] font-bold leading-none tabular-nums text-[#011140] sm:text-[30px]">{valor}</p>
+        <article key={titulo} aria-label={titulo} className={`${TARJETA} flex min-w-0 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4`}>
+          {/* Celular: el número y el ícono en una fila y sin la gráfica, para que las tarjetas no ocupen media pantalla. */}
+          <div className="flex items-center justify-between gap-2 sm:flex-col-reverse sm:items-start">
+            <p className="text-[24px] font-bold leading-none tabular-nums text-[#011140] sm:text-[30px]">{valor}</p>
+            <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] sm:h-9 sm:w-9 bg-gradient-to-br ${fondo} ${color}`}>
+              <Icono size={18} aria-hidden="true" />
+            </span>
+          </div>
           <div>
             <h2 className="text-xs font-semibold text-[#011140]">{titulo}</h2>
             <p className="mt-0.5 text-[11px] text-[#627A9B] sm:truncate">{pie}</p>
           </div>
-          <Sparkline valores={s} desde={linea[0]} hasta={linea[1]} etiqueta={`${titulo}: por hora`} />
+          <div className="hidden sm:block"><Sparkline valores={s} desde={linea[0]} hasta={linea[1]} etiqueta={`${titulo}: por hora`} /></div>
         </article>
       ))}
     </section>
