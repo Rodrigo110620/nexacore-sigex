@@ -2251,6 +2251,18 @@ class PostgresIntegracionTests {
         // No se repiten sigla ni nombre.
         assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("CAT-101", "Otra", null)))
                 .hasMessageContaining("Ya existe la materia con sigla CAT-101");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("DDDDD----", "Materia válida", null)))
+                .hasMessageContaining("no es válida");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("FFFF", "Materia válida", null)))
+                .hasMessageContaining("no es válida");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("CAT-102", "FFDDGD", null)))
+                .hasMessageContaining("nombre de materia reconocible");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("CAT----103", "Materia válida", null)))
+                .hasMessageContaining("no es válida");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("CAT-104", "Física----General", null)))
+                .hasMessageContaining("nombre de materia reconocible");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("CAT-105", "FFFF", null)))
+                .hasMessageContaining("nombre de materia reconocible");
         assertThat(materiaCatalogoService.editar(creada.idMateria(),
                 new com.nexacore.examenes.dto.MateriaRequest("CAT-101", "Teoría de Grafos I", null)).nombre()).isEqualTo("Teoría de Grafos I");
 
