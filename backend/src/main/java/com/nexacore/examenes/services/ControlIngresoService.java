@@ -445,9 +445,10 @@ public class ControlIngresoService {
             if (inicio.isBefore(otroFin) && otroInicio.isBefore(fin)) {
                 String desde = otro.fechaHoraIngreso() == null ? ""
                         : " desde las " + otro.fechaHoraIngreso().toLocalTime().withNano(0).toString().substring(0, 5);
-                return "Ya está rindiendo " + otro.materia() + (otro.aula() == null ? "" : " en el aula " + otro.aula())
-                        + desde + ", que se cruza en horario con este examen. Para ingresar aquí debe registrarse "
-                        + "antes su salida de ese examen.";
+                // De dos exámenes que se cruzan, el estudiante rinde solo uno: salir del otro no lo habilita aquí.
+                return (otro.fechaHoraSalida() == null ? "Ya está rindiendo " : "Ya rindió ") + otro.materia()
+                        + (otro.aula() == null ? "" : " en el aula " + otro.aula()) + desde
+                        + ", que se cruza en horario con este examen. Un estudiante rinde solo uno de los exámenes que se cruzan.";
             }
         }
         return null;
