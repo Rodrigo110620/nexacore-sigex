@@ -126,7 +126,10 @@ describe('Inicio del docente', () => {
     expect(fila).toHaveTextContent('1 expulsado (cuenta como ingresado)')
     expect(within(fila).getByText('En vivo')).toBeInTheDocument()
     expect(screen.getByText(/1 examen hoy · 1 en curso/)).toBeInTheDocument()
-    expect(screen.queryByText(/Otro día/)).toBeNull()
+    expect(within(lista).queryByText(/Otro día/)).toBeNull()
+    // Ninguno tiene tipo de examen (V69): el aviso del inicio los lista para ponérselo.
+    const aviso = screen.getByRole('status', { name: /exámenes sin tipo/ })
+    expect(within(aviso).getByRole('link', { name: /Otro día/ })).toHaveAttribute('href', '/dashboard/examenes/2/8?editar=1')
   })
 
   it('distingue en vivo, próximo (con la hora en que abre) y finalizado', async () => {
