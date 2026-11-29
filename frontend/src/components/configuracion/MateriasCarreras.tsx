@@ -160,7 +160,7 @@ export default function MateriasCarreras() {
         ) : (
           <ul className="divide-y divide-[#EEF2F8]">
             {visibles.map((m) => (
-              <li key={m.idMateria} className="py-3">
+              <li key={m.idMateria} className="group py-3 hover:bg-[#F1F6FF] transition-colors duration-150">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 font-mono text-[11px] font-bold ${m.activa ? 'bg-[#EEF3FF] text-[#0439D9]' : 'bg-[#F1F5F9] text-[#8BA0BF]'}`}>
@@ -171,7 +171,7 @@ export default function MateriasCarreras() {
                   </div>
                   <div className="flex shrink-0 gap-1">
                     <button type="button" onClick={() => abrirEditar(m)} aria-label={`Editar ${m.nombre}`} title="Editar"
-                      className="inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg border border-[#B8CBEF] px-2 text-xs font-semibold text-[#0439D9] hover:bg-[#F1F6FF] sm:h-9 sm:px-3">
+                      className="inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg border border-[#B8CBEF] px-2 text-xs font-semibold text-[#0439D9] hover:bg-[#F1F6FF] group-hover:bg-[#0439D9] group-hover:text-white sm:h-9 sm:px-3">
                       <Pencil size={14} aria-hidden="true" /> <span className="hidden sm:inline">Editar</span>
                     </button>
                     <button type="button" onClick={() => void cambiarEstado(m)} aria-label={`${m.activa ? 'Desactivar' : 'Activar'} ${m.nombre}`}
@@ -181,7 +181,7 @@ export default function MateriasCarreras() {
                     </button>
                   </div>
                 </div>
-                <p className={`mt-1.5 break-words text-sm font-bold ${m.activa ? 'text-[#011140]' : 'text-[#8BA0BF]'}`}>{m.nombre}</p>
+                <p className={`mt-1.5 break-words text-sm font-bold group-hover:text-[#0439D9] transition-colors ${m.activa ? 'text-[#011140]' : 'text-[#8BA0BF]'}`}>{m.nombre}</p>
                 <p className={`text-xs ${m.gruposEnPeriodo > 0 ? 'text-[#45628D]' : 'text-[#94A3B8]'}`}>
                   {m.gruposEnPeriodo > 0
                     ? `${periodo}: ${m.gruposEnPeriodo} ${m.gruposEnPeriodo === 1 ? 'grupo' : 'grupos'} · ${m.docentesEnPeriodo} ${m.docentesEnPeriodo === 1 ? 'docente' : 'docentes'}`
