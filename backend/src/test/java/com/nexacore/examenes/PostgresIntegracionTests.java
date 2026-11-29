@@ -1837,7 +1837,7 @@ class PostgresIntegracionTests {
 
     // ---------------------------------------------------------------- Exámenes que se cruzan
     @Test
-    void elEstudianteNoIngresaADosExamenesQueSeCruzanHastaRegistrarSuSalida() {
+    void deDosExamenesQueSeCruzanElEstudianteRindeSoloUnoAunqueRegistreSuSalida() {
         prepararCatalogo();
         int pA = materiaYParalelo("CRUCE-A");
         int pB = materiaYParalelo("CRUCE-B");
@@ -1883,12 +1883,14 @@ class PostgresIntegracionTests {
         assertThat(jdbc.queryForObject("SELECT observacion FROM intento_ingreso WHERE id_examen = ? AND id_estudiante = ?",
                 String.class, examenB, ana)).startsWith("Otro examen a la misma hora: Ya está rindiendo Materia CRUCE-A");
         
-        // Tras registrar su salida del examen A, puede ingresar al B.
+        // Aunque registre su salida del examen A, no puede ir al B: de dos exámenes que se cruzan rinde solo uno.
         jdbc.update("UPDATE asistencia_examen SET fecha_hora_salida = NOW() WHERE id_estudiante = ? AND id_examen = ?", ana, examenA);
         sincronizar();
         
         com.nexacore.examenes.dto.AutorizarIngresoResponse tercero = controlIngresoService.autorizar(ingreso.apply(examenB), "luis.paz@umss.edu");
-        assertThat(tercero.autorizado()).isTrue();
+        assertThat(tercero.autorizado()).isFalse();
+        assertThat(tercero.resultado()).isEqualTo("DENEGADO_OTRO_EXAMEN");
+        assertThat(tercero.causa()).contains("Ya rindió Materia CRUCE-A").contains("rinde solo uno");
     }
 
     // ---------------------------------------------------------------- Solo el control asignado controla
@@ -2251,6 +2253,18 @@ class PostgresIntegracionTests {
         // No se repiten sigla ni nombre.
         assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("CAT-101", "Otra", null)))
                 .hasMessageContaining("Ya existe la materia con sigla CAT-101");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("DDDDD----", "Materia válida", null)))
+                .hasMessageContaining("no es válida");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("FFFF", "Materia válida", null)))
+                .hasMessageContaining("no es válida");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("CAT-102", "FFDDGD", null)))
+                .hasMessageContaining("nombre de materia reconocible");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("CAT----103", "Materia válida", null)))
+                .hasMessageContaining("no es válida");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("CAT-104", "Física----General", null)))
+                .hasMessageContaining("nombre de materia reconocible");
+        assertThatThrownBy(() -> materiaCatalogoService.crear(new com.nexacore.examenes.dto.MateriaRequest("CAT-105", "FFFF", null)))
+                .hasMessageContaining("nombre de materia reconocible");
         assertThat(materiaCatalogoService.editar(creada.idMateria(),
                 new com.nexacore.examenes.dto.MateriaRequest("CAT-101", "Teoría de Grafos I", null)).nombre()).isEqualTo("Teoría de Grafos I");
 

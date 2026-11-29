@@ -36,6 +36,22 @@ public class ReporteQrDuplicadoController {
     public ResponseEntity<java.util.List<com.nexacore.examenes.dto.ReporteQrDuplicadoResponse>> listar(@PathVariable Integer idExamen) {
         return ResponseEntity.ok(service.listar(idExamen));
     }
+    /** «QR duplicados reportados» del inicio: los que faltan revisar, de todos los exámenes. */
+    @PreAuthorize("@permisos.tiene(authentication, 'REPORTES_VER')")
+    @GetMapping("/pendientes")
+    public ResponseEntity<java.util.List<com.nexacore.examenes.dto.ReporteQrPendienteResponse>> pendientes() {
+        return ResponseEntity.ok(service.pendientes());
+    }
+
+    @PreAuthorize("@permisos.tiene(authentication, 'REPORTES_VER')")
+    @PostMapping("/{idReporte}/revisado")
+    public ResponseEntity<Void> marcarRevisado(@PathVariable Integer idReporte, Authentication authentication) {
+        var reporte = service.marcarRevisado(idReporte, authentication.getName());
+        auditoria.registrar("QR_DUPLICADO_REVISADO", com.nexacore.examenes.services.AuditoriaService.datos("idExamen", reporte.getIdExamen(),
+                "idEstudiante", reporte.getIdEstudianteQr(), "presentado", reporte.getNombresPresentado()));
+        return ResponseEntity.noContent().build();
+    }
+
     @PreAuthorize("@examenAccesoService.puedeVerControl(#idExamen, authentication)")
     @GetMapping("/examen/{idExamen}/{idReporte}/foto")
     public ResponseEntity<byte[]> foto(@PathVariable Integer idExamen, @PathVariable Integer idReporte) {

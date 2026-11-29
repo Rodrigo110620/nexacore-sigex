@@ -1,4 +1,22 @@
-import type { ExamenDto } from '../services/examenService'
+import type { ExamenDto, TipoExamen } from '../services/examenService'
+
+/**
+ * Tipos de examen en el orden en que se toman en la UMSS: los parciales (dos o tres, según la materia), el final y la
+ * segunda instancia (para quien reprobó). El examen de mesa va aparte.
+ */
+export const TIPOS_EXAMEN: { valor: TipoExamen; texto: string; ayuda: string }[] = [
+  { valor: 'PRIMER_PARCIAL', texto: 'Primer parcial', ayuda: 'Primera evaluación parcial del grupo.' },
+  { valor: 'SEGUNDO_PARCIAL', texto: 'Segundo parcial', ayuda: 'Después del primer parcial.' },
+  { valor: 'TERCER_PARCIAL', texto: 'Tercer parcial', ayuda: 'Solo en las materias que tienen tres parciales; después del segundo.' },
+  { valor: 'FINAL', texto: 'Examen final', ayuda: 'Después de los parciales.' },
+  { valor: 'SEGUNDA_INSTANCIA', texto: 'Segunda instancia', ayuda: 'Después del final, para quienes reprobaron: asocia solo a esos estudiantes.' },
+  { valor: 'MESA', texto: 'Examen de mesa', ayuda: 'Para quienes rinden la materia sin cursarla de nuevo: asocia solo a los inscritos a la mesa.' },
+]
+
+/** «Primer parcial», «Examen final»…; null si el examen no tiene tipo. */
+export function textoTipoExamen(tipo?: TipoExamen | string | null): string | null {
+  return TIPOS_EXAMEN.find((t) => t.valor === tipo)?.texto ?? null
+}
 
 export function formatFecha(iso: string): string {
   const [year, month, day] = (iso ?? '').split('-')
@@ -117,7 +135,10 @@ export function etiquetaDocente(nombre?: string | null): string {
   return /^(doc|lic|ing|dr|dra|msc|mgr|mg|ph\.?d|prof)\.?\s/i.test(limpio) ? limpio : `Doc. ${limpio}`
 }
 
-/** La materia con su grupo (Base de Datos I · G2), para distinguir exámenes de la misma materia. */
-export function materiaYGrupo(examen: { asignatura: string; grupo?: string | null }): string {
-  return examen.grupo ? `${examen.asignatura} · ${examen.grupo}` : examen.asignatura
+/**
+ * La materia con su grupo y el tipo de examen (Base de Datos I · G2 · Primer parcial), para distinguir los exámenes
+ * de la misma materia. Sin tipo (exámenes de antes), solo materia y grupo.
+ */
+export function materiaYGrupo(examen: { asignatura: string; grupo?: string | null; tipo?: TipoExamen | null }): string {
+  return [examen.asignatura, examen.grupo, textoTipoExamen(examen.tipo)].filter(Boolean).join(' · ')
 }

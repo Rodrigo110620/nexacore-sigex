@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { sugerirCorreo } from '../../services/userService';
 import api from '../../services/api';
 import { gruposPorMateria, type MateriaDto } from '../../services/materiaService';
 import {
@@ -13,7 +14,7 @@ import {
   validateNombre,
   validateApellidos,
   validateDocumento,
-  validateEmail,
+  validateStaffEmail,
   validateRol,
   sanitizeNombreInput,
 } from '../../utils/validators';
@@ -63,7 +64,10 @@ export function useRegisterUserForm(onSuccess?: () => void): UseRegisterUserForm
   const [success, setSuccess] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
 
+  const correoManual = useRef(false);
+
   const resetAll = () => {
+    correoManual.current = false;
     setStep(1);
     setForm(INITIAL_FORM_STATE);
     setMateriasEstado([]);
@@ -75,7 +79,20 @@ export function useRegisterUserForm(onSuccess?: () => void): UseRegisterUserForm
     setRegisteredEmail('');
   };
 
+  // El correo se sugiere con el nombre y los apellidos (nombre.apellido@umss.edu) mientras nadie lo escriba a mano.
+  useEffect(() => {
+    if (correoManual.current || !form.nombre.trim() || !form.apellidos.trim()) return;
+    let vigente = true;
+    const id = window.setTimeout(() => {
+      sugerirCorreo(form.nombre.trim(), form.apellidos.trim())
+        .then((email) => { if (vigente && !correoManual.current && email) setForm((f) => ({ ...f, email })); })
+        .catch(() => undefined);
+    }, 400);
+    return () => { vigente = false; window.clearTimeout(id); };
+  }, [form.nombre, form.apellidos]);
+
   const handleChange = (field: keyof RegisterUserFormState, value: string | boolean | Rol) => {
+    if (field === 'email') correoManual.current = String(value).trim() !== '';
     setForm({ ...form, [field]: value });
     if (errors[field as keyof FormErrors]) {
       setErrors((prev) => {
@@ -131,7 +148,7 @@ export function useRegisterUserForm(onSuccess?: () => void): UseRegisterUserForm
     if (field === 'nombre') error = validateNombre(value);
     if (field === 'apellidos') error = validateApellidos(value);
     if (field === 'documento') error = validateDocumento(value);
-    if (field === 'email') error = validateEmail(value);
+    if (field === 'email') error = validateStaffEmail(value);
     if (field === 'rol') error = validateRol(value);
 
     if (error) {
@@ -163,7 +180,7 @@ export function useRegisterUserForm(onSuccess?: () => void): UseRegisterUserForm
     const nombreError = validateNombre(form.nombre);
     const apellidosError = validateApellidos(form.apellidos);
     const documentoError = validateDocumento(form.documento);
-    const emailError = validateEmail(form.email);
+    const emailError = validateStaffEmail(form.email);
     if (nombreError) next.nombre = nombreError;
     if (apellidosError) next.apellidos = apellidosError;
     if (documentoError) next.documento = documentoError;
@@ -300,7 +317,7 @@ export function useRegisterUserForm(onSuccess?: () => void): UseRegisterUserForm
           setGeneralError(data?.mensaje ?? 'Verifica los datos ingresados.');
         }
       } else if (status === 503) {
-        // El correo con la clave temporal no salió: el backend no registró al usuario.
+        // El correo con el enlace de acceso no salió: el backend no registró al usuario.
         setGeneralError(data?.mensaje ?? 'No se pudo enviar el correo. El usuario no fue registrado.');
       } else if (status === 403) {
         setGeneralError('No tienes permisos para registrar usuarios.');

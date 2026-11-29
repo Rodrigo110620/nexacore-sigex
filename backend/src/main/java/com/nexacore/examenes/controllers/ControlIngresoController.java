@@ -70,7 +70,7 @@ public class ControlIngresoController {
     @PostMapping("/salida")
     public com.nexacore.examenes.dto.SalidaResponse registrarSalida(
             @Valid @RequestBody com.nexacore.examenes.dto.SalidaRequest request, Authentication authentication) {
-        var r = salidaExamenService.registrar(request.idExamen(), request.idEstudiante(), authentication.getName());
+        var r = salidaExamenService.registrar(request.idExamen(), request.idEstudiante(), authentication.getName(), request.fechaHoraDispositivo());
         auditoria.registrar("SALIDA_REGISTRADA", com.nexacore.examenes.services.AuditoriaService.datos("idExamen", request.idExamen(), "idEstudiante", request.idEstudiante()));
         return r;
     }
@@ -134,6 +134,14 @@ public class ControlIngresoController {
             @PathVariable Integer idEstudiante,
             @PathVariable Integer idExamen) {
         return ResponseEntity.ok(service.consultarContexto(idEstudiante, idExamen));
+    }
+
+    @Operation(summary = "Fichas de todos los estudiantes del examen",
+            description = "Lo mismo que /contexto, para todos los asociados al examen en una sola respuesta (preparación sin conexión).")
+    @PreAuthorize("@examenAccesoService.puedeVerControl(#idExamen, authentication)")
+    @GetMapping("/examen/{idExamen}/contextos")
+    public ResponseEntity<List<ContextoControlIngresoResponse>> contextosDelExamen(@PathVariable Integer idExamen) {
+        return ResponseEntity.ok(service.consultarContextosDelExamen(idExamen));
     }
 
     @Operation(summary = "Listar tipos de incidencia", description = "Devuelve el catálogo disponible para registrar incidencias durante el control.")

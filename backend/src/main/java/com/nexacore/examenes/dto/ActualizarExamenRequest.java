@@ -47,8 +47,22 @@ public record ActualizarExamenRequest(
         String modoReparto,
 
         /** Cambiar el examen a otro grupo de la misma materia; null conserva el grupo. */
-        Integer idParalelo
+        Integer idParalelo,
+
+        /** Cambiar el tipo de examen; null conserva el que tenía. */
+        String tipo
 ) {
+    public ActualizarExamenRequest(String asignatura, String docente, LocalDate fecha, LocalTime horaInicio,
+                                   Integer duracionMinutos, Integer idAmbiente, List<String> normasGenerales,
+                                   List<NormaParticularRequest> normasParticulares, Integer idMateria,
+                                   Integer idDocente, List<String> normasGeneralesEliminadas,
+                                   List<NormaParticularRequest> normasParticularesEliminadas,
+                                   List<Integer> idAmbientesAdicionales, String modoReparto, Integer idParalelo) {
+        this(asignatura, docente, fecha, horaInicio, duracionMinutos, idAmbiente, normasGenerales,
+                normasParticulares, idMateria, idDocente, normasGeneralesEliminadas,
+                normasParticularesEliminadas, idAmbientesAdicionales, modoReparto, idParalelo, null);
+    }
+
     public ActualizarExamenRequest(String asignatura, String docente, LocalDate fecha, LocalTime horaInicio,
                                    Integer duracionMinutos, Integer idAmbiente, List<String> normasGenerales,
                                    List<NormaParticularRequest> normasParticulares, Integer idMateria,

@@ -12,7 +12,7 @@ const TARJETAS: { clave: ClaveResumen; texto: string; corto: string; Icono: Luci
 
 function Tendencia({ cifra }: { cifra: Cifra }) {
   return (
-    <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
+    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
       <span className={`rounded-full px-1.5 py-0.5 font-semibold ${cifra.hoy > 0 ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>
         {cifra.hoy > 0 ? `+${cifra.hoy} hoy` : 'Nada hoy'}
       </span>
@@ -43,18 +43,20 @@ export default function ResumenReportes({ resumen, activa, onElegir }: {
           <li key={clave}>
             <button type="button" onClick={() => onElegir(clave)} aria-pressed={seleccionada}
               aria-label={cifra ? `${texto}: ${cifra.total}, ${cifra.hoy} hoy` : texto}
-              className={`flex h-full w-full items-start gap-3 rounded-xl border bg-white p-3 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0439D9]/40 sm:p-4 ${
+              className={`flex h-full w-full flex-col gap-1 rounded-xl border bg-white p-2.5 text-left sm:flex-row sm:items-start sm:gap-3 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0439D9]/40 sm:p-4 ${
                 seleccionada ? 'border-[#0439D9] ring-1 ring-[#0439D9]/30' : 'border-[#D8E3F5]'}`}>
-              <span className={`grid size-9 shrink-0 place-items-center rounded-lg sm:size-10 ${fondo} ${color}`}><Icono size={18} aria-hidden="true" /></span>
+              {/* Celular: ícono chico y nombre en una fila; debajo, el número con lo de hoy y ayer al lado. */}
+              <span className="flex min-w-0 items-center gap-2 sm:contents">
+                <span className={`grid size-7 shrink-0 place-items-center rounded-lg sm:size-10 ${fondo} ${color}`}><Icono size={16} aria-hidden="true" /></span>
+                <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-[#627A9B] sm:hidden">{corto}</span>
+              </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[11px] font-semibold uppercase tracking-wide text-[#627A9B] sm:text-xs">
-                  <span className="sm:hidden">{corto}</span><span className="hidden sm:inline">{texto}</span>
-                </span>
+                <span className="hidden truncate text-xs font-semibold uppercase tracking-wide text-[#627A9B] sm:block">{texto}</span>
                 {cifra ? (
-                  <>
-                    <span className="block text-2xl font-extrabold leading-tight text-[#011140] sm:text-[28px]"><NumeroVivo valor={cifra.total} /></span>
-                    <Tendencia cifra={cifra} />
-                  </>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 sm:block">
+                    <span className="block text-xl font-extrabold leading-tight text-[#011140] sm:text-[28px]"><NumeroVivo valor={cifra.total} /></span>
+                    <span className="block sm:mt-1"><Tendencia cifra={cifra} /></span>
+                  </span>
                 ) : (
                   <span aria-hidden="true" className="mt-1.5 block space-y-1.5">
                     <span className="block h-6 w-10 animate-pulse rounded bg-[#E9EFF8]" />

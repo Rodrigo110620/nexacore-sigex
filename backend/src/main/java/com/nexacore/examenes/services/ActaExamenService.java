@@ -168,7 +168,8 @@ public class ActaExamenService {
             String horario,
             String aulas,
             String numero,     // N.° del acta: <año>-FI-<examen con 4 cifras>
-            String grupo       // G1, G2…; null si no se encuentra
+            String grupo,      // G1, G2…; null si no se encuentra
+            String tipo        // «Primer parcial», «Examen final»…; null si no tiene (V69)
     ) {}
 
     /** El grupo (G1, G2…) del examen; por campo para no cambiar el constructor. */
@@ -353,7 +354,8 @@ public class ActaExamenService {
                 horario,
                 String.join(", ", aulas),
                 "%d-FI-%04d".formatted(examen.getFecha().getYear(), examen.getId().getIdExamen()),
-                grupo);
+                grupo,
+                com.nexacore.examenes.utils.TipoExamen.etiquetaDe(examen.getTipo()));
     }
 
     /** Sección 12: logo e institución a la izquierda; "ACTA DE ASISTENCIA" y su N.° a la derecha; una línea abajo. */
@@ -405,7 +407,8 @@ public class ActaExamenService {
         var tabla = new PdfPTable(new float[]{0.95f, 3.1f, 0.95f, 1.9f});
         tabla.setWidthPercentage(100);
         tabla.setSpacingBefore(10);
-        String materia = datos.asignatura() + " (" + datos.sigla() + ")" + (datos.grupo() == null ? "" : " · Grupo " + datos.grupo());
+        String materia = datos.asignatura() + " (" + datos.sigla() + ")" + (datos.grupo() == null ? "" : " · Grupo " + datos.grupo())
+                + (datos.tipo() == null ? "" : " · " + datos.tipo());
         String control = personal.isEmpty() ? "Sin personal de control asignado" : String.join(", ", personal);
         filaDeDatos(tabla, base, negrita, "Materia", materia, "Fecha", datos.fecha(), true);
         filaDeDatos(tabla, base, negrita, "Docente", datos.docente(), "Horario", datos.horario(), false);

@@ -158,4 +158,23 @@ describe('Correo del personal al registrar un usuario', () => {
     expect(validateEmail('juan.perez@umss.edu')).toBe('')
     expect(validateEmail('armandofcyt@est.umss.edu')).toBe('')
   })
+
+  it('el correo se completa solo con el nombre y los apellidos, y no pisa lo que se escribe a mano', async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => (url === '/usuarios/correo-sugerido'
+      ? { data: { email: 'juan.perez2@umss.edu' } } : { data: [] }))
+    montar()
+    fireEvent.click(screen.getByRole('button', { name: /Control/i }))
+    siguiente()
+    escribir('Ej. Roberto Carlos', 'Juan')
+    escribir('Ej. Méndez Quispe', 'Pérez Quispe')
+    await act(async () => { vi.advanceTimersByTime(500) })
+    await waitFor(() => expect(screen.getByPlaceholderText('usuario@umss.edu')).toHaveValue('juan.perez2@umss.edu'))
+    expect(api.get).toHaveBeenCalledWith('/usuarios/correo-sugerido', { params: { nombre: 'Juan', apellidos: 'Pérez Quispe' } })
+    expect(screen.getByText(/Se completa solo con el nombre y los apellidos/)).toBeInTheDocument()
+
+    escribir('usuario@umss.edu', 'jperez@umss.edu')
+    escribir('Ej. Roberto Carlos', 'Juan Carlos')
+    await act(async () => { vi.advanceTimersByTime(500) })
+    expect(screen.getByPlaceholderText('usuario@umss.edu')).toHaveValue('jperez@umss.edu')
+  })
 })

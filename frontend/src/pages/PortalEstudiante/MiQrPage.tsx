@@ -132,6 +132,7 @@ export default function MiQrPage() {
                     <WifiOff size={44} aria-hidden="true" />
                     <p className="font-semibold">Sin conexión a Internet</p>
                     <p className="text-xs">Tu QR se genera en el momento y dura 60 segundos: necesitas conexión para mostrarlo.</p>
+                    <p className="text-xs font-semibold">Sin conexión, muestra en la puerta el QR que te llegó a tu correo institucional: el control lo reconoce igual.</p>
                     <button type="button" onClick={() => void pedirQr()} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-[#0439D9]">
                       <RotateCw size={14} aria-hidden="true" /> Reintentar
                     </button>
@@ -204,6 +205,7 @@ export default function MiQrPage() {
                   <article className="rounded-2xl border border-[#D8E3F5] bg-white p-5 shadow-sm">
                     <p className="text-xs font-semibold text-[#627A9B]">Tu próximo examen</p>
                     <p className="mt-1 text-xl font-bold text-[#011140]">{proximo.materia}</p>
+                    {proximo.tipo && <p className="text-sm font-semibold text-[#0439D9]">{proximo.tipo}</p>}
                     <p className="mt-3 flex items-center gap-2 text-sm text-[#011140]"><CalendarDays size={18} className="text-[#0439D9]" aria-hidden="true" /> {fechaLarga(proximo.fecha)}</p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <p className="flex items-center gap-2 text-sm text-[#011140]"><Clock size={18} className="text-[#0439D9]" aria-hidden="true" /> {horario(proximo)}</p>

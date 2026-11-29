@@ -3,6 +3,8 @@ import type { PageResponse } from '../types/userApi'
 import { listarExpulsionesExamen, type ExpulsionResponse } from './expulsionService'
 import { encolarOperacionControl, guardarEstudianteControl } from './controlOfflineService'
 import { isNetworkError } from '../utils/examFormUtils'
+import { horaLocalDelDispositivo } from '../utils/horaDispositivo'
+import { paginaSinConexion, resumenSinConexion, type DatosSinConexion } from './vistaSinConexion'
 
 export type FiltroEstado = 'TODOS' | 'HABILITADOS' | 'NO_HABILITADOS' | 'AUSENTES'
 
@@ -63,6 +65,22 @@ export async function listarEstudiantesExamen(
   estado: FiltroEstado,
   page: number,
   size = 5,
+): Promise<PageResponse<EstudianteAsignado> & DatosSinConexion> {
+  try {
+    return await listarEstudiantesDelServidor(idExamen, estado, page, size)
+  } catch (error) {
+    // Sin servidor: la lista guardada en la última preparación, con lo marcado aquí sin conexión.
+    const guardada = isNetworkError(error) ? paginaSinConexion(idExamen, estado, page, size) : null
+    if (guardada) return guardada
+    throw error
+  }
+}
+
+async function listarEstudiantesDelServidor(
+  idExamen: number,
+  estado: FiltroEstado,
+  page: number,
+  size: number,
 ): Promise<PageResponse<EstudianteAsignado>> {
   const consulta = api.get<PageResponse<EstudianteAsignado>>(`/examenes/${idExamen}/estudiantes`, { params: { estado, page, size } })
   // El filtro de ausentes solo necesita la página y su total.
@@ -85,9 +103,15 @@ export async function listarEstudiantesExamen(
   return { ...data, contenido }
 }
 
-export async function obtenerResumenExamen(idExamen: number): Promise<ResumenEstudiantes> {
-  const { data } = await api.get<ResumenEstudiantes>(`/examenes/${idExamen}/estudiantes/resumen`)
-  return data
+export async function obtenerResumenExamen(idExamen: number): Promise<ResumenEstudiantes & DatosSinConexion> {
+  try {
+    const { data } = await api.get<ResumenEstudiantes>(`/examenes/${idExamen}/estudiantes/resumen`)
+    return data
+  } catch (error) {
+    const guardado = isNetworkError(error) ? resumenSinConexion(idExamen) : null
+    if (guardado) return guardado
+    throw error
+  }
 }
 export interface ReasignarAmbienteRequest {
   idAmbienteDestino: number
@@ -106,7 +130,7 @@ export async function reasignarAmbiente(
     return {}
   } catch (error) {
     if (!isNetworkError(error)) throw error
-    encolarOperacionControl('REASIGNAR', { idExamen, idEstudiante, ...request })
+    encolarOperacionControl('REASIGNAR', { idExamen, idEstudiante, ...request, fechaHoraDispositivo: horaLocalDelDispositivo() })
     return { pendienteSincronizacion: true }
   }
 }

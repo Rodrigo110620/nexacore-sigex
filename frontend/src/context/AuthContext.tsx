@@ -1,20 +1,14 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { useContext, useState, useEffect, ReactNode } from 'react'
+import { AuthContext } from './authContextObjeto'
 import { setLogoutCallback } from '../utils/navigate'
 import { avisarCierreDeSesion } from '../services/sesionService'
+import { borrarCredencialesSinConexion, CLAVE_SESION_RECUPERADA } from '../services/sesionSinConexion'
+import { borrarDatosSinConexion, operacionesControlPendientes } from '../services/controlOfflineService'
+import { olvidarPreparados } from '../services/controlOfflinePreparationService'
+import { borrarFotosOffline } from '../services/fotosOffline'
+import { borrarPortalGuardado } from '../services/panelEstudianteService'
 
-interface AuthContextType {
-  token: string | null
-  nombre: string | null
-  roles: string[]
-  /** Permisos que mandó el servidor al iniciar sesión (null en una sesión vieja: se calculan con los roles). */
-  permisos: string[] | null
-  isAuthenticated: boolean
-  isAdmin: boolean
-  login: (token: string, nombre: string, roles: string[], permisos?: string[]) => void
-  logout: () => void
-}
 
-const AuthContext = createContext<AuthContextType | null>(null)
 
 /**
  * Verifica si un JWT está expirado leyendo el claim `exp` del payload.
@@ -34,10 +28,15 @@ function isTokenExpired(token: string): boolean {
   }
 }
 
-/** Lee un token de localStorage y lo devuelve solo si no ha expirado. */
+/**
+ * Lee un token de localStorage y lo devuelve solo si no ha expirado. Una sesión recuperada sin conexión se conserva
+ * aunque el token haya vencido: sin servidor se trabaja con lo preparado, y al volver el servidor responde 401 y se
+ * pide entrar de nuevo.
+ */
 function leerTokenValido(): string | null {
   const token = localStorage.getItem('token')
-  if (!token || isTokenExpired(token)) {
+  const recuperada = localStorage.getItem(CLAVE_SESION_RECUPERADA) === '1'
+  if (!token || (isTokenExpired(token) && !recuperada)) {
     localStorage.removeItem('token')
     localStorage.removeItem('nombre')
     localStorage.removeItem('roles')
@@ -70,7 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   })
 
-  const login = (newToken: string, newNombre: string, newRoles: string[], newPermisos?: string[]) => {
+  const login = (newToken: string, newNombre: string, newRoles: string[], newPermisos?: string[], sinConexion = false) => {
+    if (sinConexion) localStorage.setItem(CLAVE_SESION_RECUPERADA, '1')
+    else localStorage.removeItem(CLAVE_SESION_RECUPERADA)
     localStorage.setItem('token', newToken)
     localStorage.setItem('nombre', newNombre)
     localStorage.setItem('roles', JSON.stringify(newRoles))
@@ -84,6 +85,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = () => {
     avisarCierreDeSesion(localStorage.getItem('token'))
+    // Con conexión no quedan datos de estudiantes ni credenciales en el dispositivo (las marcaciones pendientes sí).
+    // Sin conexión se conservan: en plena caída, otra persona que ya entró aquí puede tomar el turno.
+    // Con marcaciones pendientes el servidor no responde aunque el navegador diga que hay red: también se conservan.
+    const conConexion = (typeof navigator === 'undefined' || navigator.onLine !== false) && operacionesControlPendientes().length === 0
+    if (conConexion) {
+      borrarDatosSinConexion()
+      olvidarPreparados()
+      void borrarFotosOffline()
+      borrarCredencialesSinConexion()
+      borrarPortalGuardado()
+    }
+    localStorage.removeItem(CLAVE_SESION_RECUPERADA)
     localStorage.removeItem('token')
     localStorage.removeItem('nombre')
     localStorage.removeItem('roles')

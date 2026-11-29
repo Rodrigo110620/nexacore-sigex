@@ -98,4 +98,19 @@ public class IdentificacionController {
             @RequestBody java.util.Map<String, String> body) {
         return ResponseEntity.ok(identificacionService.identificarQr(idExamen, body.get("contenido")));
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.nexacore.examenes.services.QrEstudianteService qrEstudianteService;
+
+    @Operation(summary = "QR fijos del examen para el control sin conexión",
+            description = "Hash SHA-256 del QR que cada estudiante recibió por correo (V67). El celular del control lo guarda al "
+                    + "preparar el examen y reconoce el QR sin servidor. Con el hash no se puede fabricar un QR.")
+    @PreAuthorize("@examenAccesoService.puedeControlar(#idExamen, authentication)")
+    @GetMapping("/qr-sin-conexion")
+    public ResponseEntity<java.util.List<com.nexacore.examenes.services.QrEstudianteService.QrSinConexion>> qrSinConexion(
+            @PathVariable Integer idExamen) {
+        return ResponseEntity.ok()
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(qrEstudianteService.sinConexionDelExamen(idExamen));
+    }
 }

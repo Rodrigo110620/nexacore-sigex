@@ -4,7 +4,7 @@ import axios from 'axios'
 import { reprogramarExamen, type ExamenDto } from '../../services/examenService'
 import { addMinutes, formatFecha, horaCorta } from '../../utils/examenFormat'
 import { horaMinimaFin, horaMinimaInicio, isNetworkError, isOffline, minutesBetween, todayISO } from '../../utils/examFormUtils'
-import { MOTIVO_REPROGRAMACION_MAX, validarMotivoReprogramacion } from '../../utils/motivoReprogramacion'
+import { MOTIVO_REPROGRAMACION_MAX, normalizarMotivoReprogramacion, validarMotivoReprogramacion } from '../../utils/motivoReprogramacion'
 import { ConfirmDiscardDialog } from './ExamFormDialogs'
 import FechaInput from './FechaInput'
 import HoraSelector from './HoraSelector'
@@ -81,7 +81,7 @@ export default function ReprogramarExamenModal({ examen, onClose, onReprogramado
     setError('')
     try {
       const actualizado = await reprogramarExamen(examen.idExamen, examen.idParalelo, {
-        fecha, horaInicio: hora, duracionMinutos: duracion, motivo,
+        fecha, horaInicio: hora, duracionMinutos: duracion, motivo: normalizarMotivoReprogramacion(motivo),
       })
       setReprogramado(actualizado)
     } catch (err) {
@@ -183,7 +183,7 @@ export default function ReprogramarExamenModal({ examen, onClose, onReprogramado
                   onBlur={() => motivo && setErrores((e) => ({ ...e, motivo: validarMotivoReprogramacion(motivo) ?? undefined }))}
                   className={`${campo} ${errores.motivo ? 'border-red-400' : 'border-gray-300'}`} />
                 <span className="mt-0.5 flex justify-between gap-2 text-[11px] text-[#627A9B]">
-                  <span>De 10 a {MOTIVO_REPROGRAMACION_MAX} caracteres: letras, números y espacios.</span>
+                  <span>De 10 a {MOTIVO_REPROGRAMACION_MAX} caracteres.</span>
                   <span className="shrink-0">{motivo.length}/{MOTIVO_REPROGRAMACION_MAX}</span>
                 </span>
                 {errorCampo('motivo')}

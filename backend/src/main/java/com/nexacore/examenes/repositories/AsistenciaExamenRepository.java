@@ -126,17 +126,22 @@ public interface AsistenciaExamenRepository extends JpaRepository<AsistenciaExam
                                                @Param("fecha") java.time.LocalDate fecha,
                                                @Param("idExamen") Integer idExamen);
 
-    /** Examen en el que el estudiante ya está dentro (ingresó, no salió y no fue expulsado), ese día. */
+    /** Examen del día al que el estudiante ya ingresó (siga dentro, haya salido o lo hayan expulsado). */
     record IngresoEnCurso(Integer idExamen, java.time.LocalTime horaInicio, Integer duracionMinutos, String materia,
-                          String aula, java.time.LocalDateTime fechaHoraIngreso) {}
+                          String aula, java.time.LocalDateTime fechaHoraIngreso, java.time.LocalDateTime fechaHoraSalida) {
+        public IngresoEnCurso(Integer idExamen, java.time.LocalTime horaInicio, Integer duracionMinutos, String materia,
+                              String aula, java.time.LocalDateTime fechaHoraIngreso) {
+            this(idExamen, horaInicio, duracionMinutos, materia, aula, fechaHoraIngreso, null);
+        }
+    }
 
     /**
-     * Otros exámenes del día en los que el estudiante está dentro, para no dejarlo ingresar a la vez a otro que se cruza
-     * en horario. Una expulsión anulada no cuenta (el estudiante sigue dentro).
+     * Otros exámenes del día a los que el estudiante ya ingresó: de dos exámenes que se cruzan en horario rinde solo
+     * uno, así que no puede ir al otro aunque haya registrado su salida o lo hayan expulsado.
      */
     @Query("""
             SELECT new com.nexacore.examenes.repositories.AsistenciaExamenRepository$IngresoEnCurso(
-                   ex.id.idExamen, ex.horaInicio, ex.duracionMinutos, m.nombre, amb.nombre, a.fechaHoraIngreso)
+                   ex.id.idExamen, ex.horaInicio, ex.duracionMinutos, m.nombre, amb.nombre, a.fechaHoraIngreso, a.fechaHoraSalida)
             FROM AsistenciaExamen a
             JOIN a.examen ex
             JOIN ex.paralelo p
@@ -146,10 +151,7 @@ public interface AsistenciaExamenRepository extends JpaRepository<AsistenciaExam
               AND a.id.idExamen <> :idExamen
               AND ex.fecha = :fecha
               AND a.fechaHoraIngreso IS NOT NULL
-              AND a.fechaHoraSalida IS NULL
               AND LOWER(COALESCE(ex.estado, '')) <> 'cancelado'
-              AND NOT EXISTS (SELECT 1 FROM Expulsion x WHERE x.idEstudiante = a.id.idEstudiante
-                              AND x.idExamen = ex.id.idExamen AND x.anuladaEn IS NULL)
             """)
     List<IngresoEnCurso> ingresosEnCursoDelDia(@Param("idEstudiante") Integer idEstudiante,
                                                @Param("idExamen") Integer idExamen,

@@ -11,6 +11,10 @@ import {
 } from '../services/controlExamenService'
 
 vi.mock('../services/controlExamenService')
+vi.mock('../services/controlOfflinePreparationService', () => ({
+  preparadoEn: vi.fn(),
+  prepararSiHaceFalta: vi.fn().mockResolvedValue(false),
+}))
 vi.mock('../services/ingresosRecientesService', () => ({ ingresosRecientes: vi.fn().mockResolvedValue({ total: 0, ingresos: [] }) }))
 vi.mock('../services/examenService', () => ({ listarExamenes: vi.fn().mockResolvedValue([]) }))
 vi.mock('../services/ambienteService', () => ({ listarAmbientes: vi.fn().mockResolvedValue([]) }))
@@ -180,28 +184,42 @@ describe('ControlExamenPage', () => {
     expect(tabla.closest('[inert]')).toBeNull()
   })
 
-  it('reinicia el filtro e ignora respuestas demoradas de la página y el filtro anteriores', async () => {
+  it('HU8: reinicia el filtro sin colapsar la lista e ignora respuestas demoradas', async () => {
     const servicio = vi.mocked(listarEstudiantesExamen)
     const segunda = paginaDemorada()
     const habilitados = paginaDemorada()
+    const noHabilitados = paginaDemorada()
     servicio.mockImplementation((_id, estado, pagina) => {
       if (pagina === 1) return segunda.promesa
       if (estado === 'HABILITADOS') return habilitados.promesa
+      if (estado === 'NO_HABILITADOS') return noHabilitados.promesa
       return Promise.resolve(paginaInicial)
     })
     renderPage()
     await abrirTabla()
+    const resumen = await screen.findByRole('region', { name: 'Habilitados' })
+    const altura = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 600, 400))
     fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }))
     const filtros = within(screen.getByRole('group', { name: 'Filtrar por estado' }))
     fireEvent.click(filtros.getByRole('button', { name: 'Habilitados (42)' }))
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    const resultados = screen.getByText('Cargando estudiantes…').parentElement!
+    expect(resultados).toHaveStyle({ minHeight: '400px' })
+    expect(screen.getByRole('region', { name: 'Habilitados' })).toBe(resumen)
+    expect(obtenerResumenExamen).toHaveBeenCalledTimes(1)
+    fireEvent.click(filtros.getByRole('button', { name: 'No habilitados (3)' }))
+    expect(listarEstudiantesExamen).toHaveBeenLastCalledWith(7, 'NO_HABILITADOS', 0, 5)
+    expect(resultados).toHaveStyle({ minHeight: '400px' })
     fireEvent.click(filtros.getByRole('button', { name: 'Todos (45)' }))
+    altura.mockRestore()
     await screen.findByRole('table')
     expect(servicio).toHaveBeenLastCalledWith(7, 'TODOS', 0, 5)
     await act(async () => {
       segunda.responder({ ...paginaInicial, pagina: 1, contenido: [] })
       habilitados.responder({ ...paginaInicial, contenido: [] })
+      noHabilitados.responder({ ...paginaInicial, contenido: [] })
     })
+    expect(resultados.style.minHeight).toBe('')
     expect(within(screen.getByRole('table')).getByText('María Flores')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ir a la página 1' })).toHaveAttribute('aria-current', 'page')
   })
@@ -282,12 +300,21 @@ describe('ControlExamenPage', () => {
     expect(within(screen.getByRole('region', { name: 'Estudiantes del examen' })).queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('el ojo lleva a la identificación con ?codigo= del estudiante', async () => {
+  it.each(['DOCENTE', 'CONTROL', 'ADMIN'])('HU8: enlace de identificación con título y permiso de %s', async (rol) => {
+    localStorage.setItem('roles', JSON.stringify([rol]))
     renderPage()
     const tabla = await abrirTabla()
+    const ojo = within(tabla).queryByRole('link', { name: 'Identificar a Luis Flores' })
 
-    fireEvent.click(within(tabla).getByRole('link', { name: 'Identificar a Luis Flores' }))
-
+    if (rol === 'ADMIN') {
+      expect(ojo).not.toBeInTheDocument()
+      return
+    }
+    expect(ojo).toHaveAttribute('title', 'Identificar estudiante')
+    expect(ojo).toHaveTextContent('Identificar')
+    ojo?.focus()
+    expect(ojo).toHaveFocus()
+    await userEvent.setup().keyboard('{Enter}')
     expect(await screen.findByText('Destino /dashboard/control/7/identificar?codigo=202104002')).toBeInTheDocument()
   })
 

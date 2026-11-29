@@ -92,6 +92,7 @@ function ProximoExamen({ examen }: { examen: MiExamen }) {
         <EstadoBadge estado={estadoExamen(examen, false)} />
       </div>
       <p className="mt-2 text-xl font-bold text-[#011140]">{examen.materia}</p>
+      {examen.tipo && <p className="text-sm font-semibold text-[#0439D9]">{examen.tipo}</p>}
       <p className="mt-3 flex items-center gap-2 text-sm text-[#011140]">
         <CalendarDays size={18} className="text-[#0439D9]" aria-hidden="true" /> {fechaLarga(examen.fecha)}
       </p>
@@ -148,7 +149,7 @@ function FilaExamen({ examen, pasado }: { examen: MiExamen; pasado: boolean }) {
     <li className="flex items-start justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4">
       <div className="min-w-0">
         <p className="truncate text-sm font-bold text-[#011140]">{examen.materia}</p>
-        <p className="mt-0.5 text-xs text-[#627A9B]">{fechaLarga(examen.fecha)} · {horario(examen)}</p>
+        <p className="mt-0.5 text-xs text-[#627A9B]">{examen.tipo && <span className="font-semibold text-[#0439D9]">{examen.tipo} · </span>}{fechaLarga(examen.fecha)} · {horario(examen)}</p>
         <p className="text-xs text-[#627A9B]">{examen.aula ? `Aula ${examen.aula}` : 'Aula por asignar'}{examen.aula && examen.trasladadoDesde ? ` (te trasladaron desde ${examen.trasladadoDesde})` : ''}</p>
         {detalle && <p className={`mt-1 text-xs ${estado === 'INGRESO' ? 'text-[#047857]' : 'text-[#7F1D1D]'}`}>{detalle}</p>}
         {!pasado && examen.cruceHorario && (

@@ -229,7 +229,9 @@ export function isNetworkError(err: unknown): boolean {
     response?: { status?: number; data?: unknown }
   }
   if (isOffline()) return true
-  if (!error.response) return error.code === 'ERR_NETWORK' || error.message === 'Network Error'
+  // Servidor colgado: no responde y axios corta por tiempo (ECONNABORTED/ETIMEDOUT). Para el control es lo mismo que
+  // una caída; si la marcación sí llegó, al reintentar el servidor la reconoce como duplicada.
+  if (!error.response) return error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT' || error.message === 'Network Error'
 
   // En producción el proxy devuelve 502/503/504 si el backend desaparece. Vite, en desarrollo,
   // devuelve 500 sin cuerpo cuando no puede abrir la conexión al backend local.

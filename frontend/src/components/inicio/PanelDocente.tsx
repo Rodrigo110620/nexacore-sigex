@@ -21,33 +21,37 @@ export function BannerDocente({ nombre, fecha, horaActual, saludo, materias, exa
   const pct = porcentaje(ingresados, habilitados)
   const faltan = Math.max(0, habilitados - ingresados)
   return (
-    <section aria-label="Bienvenida" className="relative overflow-hidden rounded-[20px] bg-gradient-to-r from-[#0B2FB8] via-[#2563EB] to-[#6D28D9] p-5 text-white shadow-[0_10px_28px_-6px_rgba(37,64,217,0.45)] sm:p-7">
+    <section aria-label="Bienvenida" className="relative overflow-hidden rounded-[20px] bg-gradient-to-r from-[#0B2FB8] via-[#2563EB] to-[#6D28D9] p-4 text-white shadow-[0_10px_28px_-6px_rgba(37,64,217,0.45)] sm:p-7">
       <span className="pointer-events-none absolute -right-10 -top-28 h-64 w-64 rounded-full bg-white/[0.08]" aria-hidden="true" />
-      <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+      {/* Celular: «En vivo» junto a la fecha, sin la aclaración y con el anillo más chico (ocupa un tercio menos). */}
+      <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-5">
         <div className="min-w-0">
-          <span className="inline-block rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide">{fecha}</span>
-          <h1 className="mt-2.5 text-2xl font-bold sm:text-[30px]">¡{saludo}{nombre ? `, ${nombre}` : ''}!</h1>
-          <p className="mt-1.5 text-sm text-[#DBE6FF]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-block rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide">{fecha}</span>
+            <span className="md:hidden"><EnVivo oscuro texto={`En vivo · ${horaActual}`} /></span>
+          </div>
+          <h1 className="mt-2 text-xl font-bold sm:text-[30px] md:mt-2.5">¡{saludo}{nombre ? `, ${nombre}` : ''}!</h1>
+          <p className="mt-1 text-sm text-[#DBE6FF] md:mt-1.5">
             Tienes {materias} {materias === 1 ? 'materia' : 'materias'} y {examenesHoy} {examenesHoy === 1 ? 'examen' : 'exámenes'} hoy · {enCurso} en curso.
-            {' '}Solo ves los estudiantes y registros de tus materias.
+            <span className="hidden md:inline">{' '}Solo ves los estudiantes y registros de tus materias.</span>
           </p>
-          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <div className="mt-3 flex flex-wrap items-center gap-2.5 md:mt-4">
             {puedeProgramar && (
               <Link to="/dashboard/examenes?nuevo=1" className="inline-flex items-center gap-2 rounded-[10px] bg-white px-4 py-2.5 text-[13px] font-bold text-[#0439D9] hover:bg-[#EEF3FF]">
                 <Plus size={16} aria-hidden="true" /> Programar examen
               </Link>
             )}
-            <EnVivo oscuro texto={`En vivo · ${horaActual}`} />
+            <span className="hidden md:inline-flex"><EnVivo oscuro texto={`En vivo · ${horaActual}`} /></span>
           </div>
         </div>
         {examenesHoy > 0 && (
-          <div className="flex items-center gap-5">
-            <Anillo tam={124} grosor={12} pista="#FFFFFF" pistaOpacidad={0.18} etiqueta={`Ingresó hoy el ${formatoPct(pct)} de tus habilitados`}
+          <div className="flex items-center gap-4 md:gap-5">
+            <Anillo tam={124} tamCelular={92} grosor={12} pista="#FFFFFF" pistaOpacidad={0.18} etiqueta={`Ingresó hoy el ${formatoPct(pct)} de tus habilitados`}
               partes={[{ valor: ingresados, desde: '#6EE7B7', hasta: '#FFFFFF' }, { valor: faltan, desde: 'transparent', hasta: 'transparent' }]}>
-              <span className="text-[22px] font-bold leading-none">{formatoPct(pct)}</span>
-              <span className="mt-1 text-[11px] text-[#C7D7FF]">ingresó hoy</span>
+              <span className="text-lg font-bold leading-none md:text-[22px]">{formatoPct(pct)}</span>
+              <span className="mt-1 text-[10px] text-[#C7D7FF] md:text-[11px]">ingresó hoy</span>
             </Anillo>
-            <ul className="space-y-2 text-xs text-[#C7D7FF]">
+            <ul className="space-y-1.5 text-xs text-[#C7D7FF] md:space-y-2">
               {([['bg-[#6EE7B7]', ingresados, 'ingresaron'], ['bg-[#FCD34D]', faltan, 'faltan'], ['bg-[#93C5FD]', habilitados, 'habilitados hoy']] as const).map(([c, v, t]) => (
                 <li key={t} className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${c}`} aria-hidden="true" /><span className="text-base font-bold text-white">{v}</span> {t}</li>
               ))}
@@ -80,14 +84,17 @@ export function IndicadoresDocente({ datos, examenesHoy, enCurso, proximoHoy, ho
   return (
     <section aria-label="Mis indicadores" className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
       {items.map(({ titulo, valor, icono: Icono, color, fondo, serie: s, linea, pie }) => (
-        <article key={titulo} aria-label={titulo} className={`${TARJETA} flex min-w-0 flex-col gap-2 p-3.5 sm:p-4`}>
-          <span className={`inline-flex h-9 w-9 items-center justify-center rounded-[11px] bg-gradient-to-br ${fondo} ${color}`}><Icono size={18} aria-hidden="true" /></span>
-          <p className="text-[26px] font-bold leading-none tabular-nums text-[#011140] sm:text-[30px]">{valor}</p>
+        <article key={titulo} aria-label={titulo} className={`${TARJETA} flex min-w-0 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4`}>
+          {/* Celular: el número y el ícono en una fila y sin la gráfica, para que las tarjetas no ocupen media pantalla. */}
+          <div className="flex items-center justify-between gap-2 sm:flex-col-reverse sm:items-start">
+            <p className="text-[24px] font-bold leading-none tabular-nums text-[#011140] sm:text-[30px]">{valor}</p>
+            <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] sm:h-9 sm:w-9 bg-gradient-to-br ${fondo} ${color}`}><Icono size={18} aria-hidden="true" /></span>
+          </div>
           <div>
             <h2 className="text-xs font-semibold text-[#011140]">{titulo}</h2>
             <p className="mt-0.5 text-[11px] text-[#627A9B] sm:truncate">{pie}</p>
           </div>
-          <Sparkline valores={s} desde={linea[0]} hasta={linea[1]} etiqueta={`${titulo}: hoy`} />
+          <div className="hidden sm:block"><Sparkline valores={s} desde={linea[0]} hasta={linea[1]} etiqueta={`${titulo}: hoy`} /></div>
         </article>
       ))}
     </section>

@@ -1,42 +1,48 @@
-import ControlHoyPage from '../pages/Control/ControlHoyPage'
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { setNavigate } from '../utils/navigate'
 import LoginPage from '../pages/Login/LoginPage'
-import ForgotPasswordPage from '../pages/Login/ForgotPasswordPage'
-import ResetPasswordPage from '../pages/Login/ResetPasswordPage'
-import ActivarCuentaPage from '../pages/Login/ActivarCuentaPage'
-import InicioEstudiantePage from '../pages/PortalEstudiante/InicioEstudiantePage'
-import RegistrarFotoPage from '../pages/PortalEstudiante/RegistrarFotoPage'
-import MiPerfilPage from '../pages/PortalEstudiante/MiPerfilPage'
-import MiQrPage from '../pages/PortalEstudiante/MiQrPage'
-import CambiarFotoPage from '../pages/PortalEstudiante/CambiarFotoPage'
 import PortalEstudianteRoute from './PortalEstudianteRoute'
-import DashboardPage from '../pages/Dashboard/DashboardPage'
-import InicioDocentePage from '../pages/Dashboard/InicioDocentePage'
-import InicioAdminPage from '../pages/Dashboard/InicioAdminPage'
-import PerfilPage from '../pages/Dashboard/PerfilPage'
 import ProtectedRoute from './ProtectedRoute'
 import AdminRoute from './AdminRoute'
-import UsuariosPage from '../pages/panel_admin/UsuariosPage'
-import ReportesPage from '../pages/panel_admin/ReportesPage'
-import ConfiguracionPage from '../pages/panel_admin/ConfiguracionPage'
-import ExamenesPage from '../pages/Examenes/ExamenesPage'
-import ExamenDetallePage from '../pages/Examenes/ExamenDetallePage'
-import IdentificacionPage from '../pages/Control/IdentificacionPage'
-import ControlExamenPage from '../pages/Control/ControlExamenPage'
-import ControlInicioPage from '../pages/Control/ControlInicioPage'
 import ControlRoute from './ControlRoute'
 import IdentificacionRoute from './IdentificacionRoute'
-import ControlIngresoPage from '../pages/Control/ControlIngresoPage'
-import EstudiantesPage from '../pages/panel_admin/EstudiantesPage'
-import RevisionFotosPage from '../pages/panel_admin/RevisionFotosPage'
-import MesaAyudaPage from '../pages/panel_admin/MesaAyudaPage'
-import InformacionIngresoPage from '../pages/Control/InformacionIngresoPage'
 import EstudianteRoute from './EstudianteRoute'
 import InicioEnDesarrollo from '../components/control/InicioEnDesarrollo'
 import { tienePermiso } from '../utils/permisos'
+
+// Cada página se descarga al abrirla (el JS inicial pesaba 1 MB); el service worker guarda todas para el modo sin conexión.
+const ControlHoyPage = lazy(() => import('../pages/Control/ControlHoyPage'))
+const ForgotPasswordPage = lazy(() => import('../pages/Login/ForgotPasswordPage'))
+const ResetPasswordPage = lazy(() => import('../pages/Login/ResetPasswordPage'))
+const ActivarCuentaPage = lazy(() => import('../pages/Login/ActivarCuentaPage'))
+const InicioEstudiantePage = lazy(() => import('../pages/PortalEstudiante/InicioEstudiantePage'))
+const RegistrarFotoPage = lazy(() => import('../pages/PortalEstudiante/RegistrarFotoPage'))
+const MiPerfilPage = lazy(() => import('../pages/PortalEstudiante/MiPerfilPage'))
+const MiQrPage = lazy(() => import('../pages/PortalEstudiante/MiQrPage'))
+const CambiarFotoPage = lazy(() => import('../pages/PortalEstudiante/CambiarFotoPage'))
+const DashboardPage = lazy(() => import('../pages/Dashboard/DashboardPage'))
+const InicioDocentePage = lazy(() => import('../pages/Dashboard/InicioDocentePage'))
+const InicioAdminPage = lazy(() => import('../pages/Dashboard/InicioAdminPage'))
+const PerfilPage = lazy(() => import('../pages/Dashboard/PerfilPage'))
+const UsuariosPage = lazy(() => import('../pages/panel_admin/UsuariosPage'))
+const ReportesPage = lazy(() => import('../pages/panel_admin/ReportesPage'))
+const ConfiguracionPage = lazy(() => import('../pages/panel_admin/ConfiguracionPage'))
+const ExamenesPage = lazy(() => import('../pages/Examenes/ExamenesPage'))
+const ExamenDetallePage = lazy(() => import('../pages/Examenes/ExamenDetallePage'))
+const IdentificacionPage = lazy(() => import('../pages/Control/IdentificacionPage'))
+const ControlExamenPage = lazy(() => import('../pages/Control/ControlExamenPage'))
+const ControlInicioPage = lazy(() => import('../pages/Control/ControlInicioPage'))
+const ControlIngresoPage = lazy(() => import('../pages/Control/ControlIngresoPage'))
+const EstudiantesPage = lazy(() => import('../pages/panel_admin/EstudiantesPage'))
+const RevisionFotosPage = lazy(() => import('../pages/panel_admin/RevisionFotosPage'))
+const MesaAyudaPage = lazy(() => import('../pages/panel_admin/MesaAyudaPage'))
+const InformacionIngresoPage = lazy(() => import('../pages/Control/InformacionIngresoPage'))
+
+function CargandoPagina() {
+  return <div role="status" aria-label="Cargando" className="grid min-h-screen place-items-center text-sm text-[#627A9B]">Cargando…</div>
+}
 
 function LoginRoute() {
   const { isAuthenticated } = useAuth()
@@ -69,6 +75,7 @@ export default function AppRouter() {
   return (
     <BrowserRouter>
       <NavigateRegistrar />
+      <Suspense fallback={<CargandoPagina />}>
       <Routes>
         {/* El formulario de acceso está disponible tanto en "/" como en "/login". */}
         <Route element={<LoginRoute />}>
@@ -265,6 +272,7 @@ export default function AppRouter() {
           }
         />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   )
 }

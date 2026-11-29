@@ -25,7 +25,7 @@ export default function CuentaRegresiva({ inicioMs, finMs, desdeMs = 86_400_000,
     <span
       role="timer"
       aria-label={`${enCurso ? 'Termina en' : 'Empieza en'} ${formatoCronometro(restante)}`}
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
         urgente ? 'bg-[#FEE2E2] text-[#B91C1C]' : enCurso ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#E0E9FF] text-[#0439D9]'} ${className}`}
     >
       <Icono size={12} aria-hidden="true" />

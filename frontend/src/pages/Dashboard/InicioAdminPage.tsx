@@ -18,6 +18,7 @@ import { addMinutes, estadoDelExamen, etiquetaAulas, etiquetaDocente, fechaHoraN
 import { tienePermiso } from '../../utils/permisos'
 import ErrorCarga from '../../components/ui/ErrorCarga'
 import IncidenciasHoyModal from '../../components/inicio/IncidenciasHoyModal'
+import QrPendientesModal from '../../components/inicio/QrPendientesModal'
 import AlertaSinPersonalControl from '../../components/inicio/AlertaSinPersonalControl'
 import { EnVivo } from '../../components/inicio/Comun'
 import { DIAS_LARGOS, TARJETA, formatoPct, porcentaje, saludo } from '../../utils/inicio'
@@ -153,7 +154,7 @@ export default function InicioAdminPage() {
                 <TarjetaMotivos datos={datos} />
               </div>
               <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3">
-                <Pendientes datos={datos} />
+                <Pendientes datos={datos} onCambio={() => setRecarga((n) => n + 1)} />
                 <ActividadReciente operaciones={operaciones} actividad={actividad} />
                 <AccesosRapidos auth={auth} />
               </div>
@@ -246,24 +247,27 @@ function Indicadores({ datos }: { datos: InicioAdmin }) {
   return (
     <section aria-label="Resumen de hoy" className="grid grid-cols-2 gap-3 sm:gap-3.5 md:grid-cols-3 xl:grid-cols-5">
       {items.map(({ titulo, valor, icono: Icono, color, fondo, serie, linea, pie, alerta }, i) => (
-        <article key={titulo} aria-label={titulo} className={`${TARJETA} flex min-w-0 flex-col gap-2 p-3.5 sm:p-4 ${i === items.length - 1 ? 'max-md:col-span-2' : ''}`}>
-          <div className="flex items-center justify-between gap-2">
-            <span className={`inline-flex h-9 w-9 items-center justify-center rounded-[11px] bg-gradient-to-br ${fondo} ${color}`}>
-              <Icono size={18} aria-hidden="true" />
-            </span>
-            {alerta && (
-              <button type="button" onClick={() => setVerIncidencias(true)} aria-label="Revisar las incidencias de hoy"
-                className="inline-flex items-center gap-1 rounded-full bg-[#FFE4E6] px-2 py-0.5 text-[10px] font-bold text-[#BE123C] hover:bg-[#FECDD3]">
-                Revisar <ArrowRight size={11} aria-hidden="true" />
-              </button>
-            )}
+        <article key={titulo} aria-label={titulo} className={`${TARJETA} flex min-w-0 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4 ${i === items.length - 1 ? 'max-md:col-span-2' : ''}`}>
+          {/* Celular: el número y el ícono en una fila y sin la gráfica, para que las tarjetas no ocupen media pantalla. */}
+          <div className="flex items-center justify-between gap-2 sm:flex-col-reverse sm:items-stretch">
+            <p className="text-[24px] font-bold leading-none tabular-nums text-[#011140] sm:text-[30px]">{valor}</p>
+            <div className="flex items-center gap-2 sm:justify-between">
+              {alerta && (
+                <button type="button" onClick={() => setVerIncidencias(true)} aria-label="Revisar las incidencias de hoy"
+                  className="order-first inline-flex items-center gap-1 rounded-full bg-[#FFE4E6] px-2 py-0.5 text-[10px] font-bold text-[#BE123C] hover:bg-[#FECDD3] sm:order-last">
+                  Revisar <ArrowRight size={11} aria-hidden="true" />
+                </button>
+              )}
+              <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] sm:h-9 sm:w-9 bg-gradient-to-br ${fondo} ${color}`}>
+                <Icono size={18} aria-hidden="true" />
+              </span>
+            </div>
           </div>
-          <p className="text-[26px] font-bold leading-none tabular-nums text-[#011140] sm:text-[30px]">{valor}</p>
           <div>
             <h2 className="text-xs font-semibold text-[#011140]">{titulo}</h2>
             <p className="mt-0.5 truncate text-[11px] text-[#627A9B]">{pie}</p>
           </div>
-          <Sparkline valores={serie} desde={linea[0]} hasta={linea[1]} etiqueta={titulo === 'Por ingresar' ? 'Por ingresar: por hora de inicio' : `${titulo}: últimos 7 días`} />
+          <div className="hidden sm:block"><Sparkline valores={serie} desde={linea[0]} hasta={linea[1]} etiqueta={titulo === 'Por ingresar' ? 'Por ingresar: por hora de inicio' : `${titulo}: últimos 7 días`} /></div>
         </article>
       ))}
       {verIncidencias && <IncidenciasHoyModal onClose={() => setVerIncidencias(false)} />}
@@ -502,12 +506,14 @@ function TarjetaMotivos({ datos }: { datos: InicioAdmin }) {
   )
 }
 
-function Pendientes({ datos }: { datos: InicioAdmin }) {
+function Pendientes({ datos, onCambio }: { datos: InicioAdmin; onCambio: () => void }) {
   const { fotos, qrDuplicados, intentosHoy } = datos.pendientes
-  const filas: [LucideIcon, string, string, number, string][] = [
+  const [verQr, setVerQr] = useState(false)
+  // El QR abre la lista de pendientes (con su examen y «Marcar revisado»): Reportes no tiene QR duplicados.
+  const filas: [LucideIcon, string, string, number, string | (() => void)][] = [
     [ImageIcon, 'Fotos por revisar', 'Cambios de foto y fotos reportadas', fotos, '/dashboard/estudiantes/fotos'],
-    [QrCode, 'QR duplicados reportados', 'Pendientes de revisión', qrDuplicados, '/dashboard/reportes'],
-    [UserX, 'Intentos de ingreso incorrectos', 'Hoy', intentosHoy, '/dashboard/reportes'],
+    [QrCode, 'QR duplicados reportados', 'Pendientes de revisión', qrDuplicados, () => setVerQr(true)],
+    [UserX, 'Intentos de ingreso incorrectos', 'Hoy', intentosHoy, '/dashboard/reportes?pestana=intentos&periodo=hoy'],
   ]
   const total = fotos + qrDuplicados + intentosHoy
   return (
@@ -517,19 +523,25 @@ function Pendientes({ datos }: { datos: InicioAdmin }) {
         <span className="rounded-full bg-[#FEE2E2] px-2 py-0.5 text-[11px] font-bold text-[#DC2626]">{total}</span>
       </div>
       <ul className="mt-2 flex-1 divide-y divide-[#EEF2F7]">
-        {filas.map(([Icono, t1, t2, n, a]) => (
-          <li key={t1}>
-            <Link to={a} className="flex items-center gap-3 py-3 hover:opacity-80">
-              <span className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#FEE2E2] text-[#DC2626]"><Icono size={15} aria-hidden="true" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold text-[#011140]">{t1}</span>
-                <span className="block text-[11px] text-[#627A9B]">{t2}</span>
-              </span>
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${n ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-[#EEF2F7] text-[#627A9B]'}`}>{n}</span>
-            </Link>
-          </li>
-        ))}
+        {filas.map(([Icono, t1, t2, n, a]) => {
+          const contenido = <>
+            <span className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#FEE2E2] text-[#DC2626]"><Icono size={15} aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold text-[#011140]">{t1}</span>
+              <span className="block text-[11px] text-[#627A9B]">{t2}</span>
+            </span>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${n ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-[#EEF2F7] text-[#627A9B]'}`}>{n}</span>
+          </>
+          return (
+            <li key={t1}>
+              {typeof a === 'string'
+                ? <Link to={a} className="flex items-center gap-3 py-3 hover:opacity-80">{contenido}</Link>
+                : <button type="button" onClick={a} className="flex w-full items-center gap-3 py-3 text-left hover:opacity-80">{contenido}</button>}
+            </li>
+          )
+        })}
       </ul>
+      {verQr && <QrPendientesModal onClose={() => setVerQr(false)} onRevisado={onCambio} />}
     </section>
   )
 }

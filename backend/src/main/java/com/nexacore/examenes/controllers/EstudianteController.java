@@ -70,13 +70,22 @@ public class EstudianteController {
             description = "Imagen para identificar al estudiante en el control de ingreso. 404 si no tiene. ADMIN, DOCENTE y CONTROL.")
     @PreAuthorize("@permisos.tiene(authentication, 'ESTUDIANTES_VER') and @estudianteAlcance.puedeVer(#id, authentication)")
     @GetMapping("/{id}/foto")
-    public ResponseEntity<byte[]> foto(@PathVariable Integer id) {
+    public ResponseEntity<byte[]> foto(@PathVariable Integer id,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "If-None-Match", required = false) String siCoincide) {
         return estudianteFotoService.obtener(id)
-                .map(foto -> ResponseEntity.ok()
-                        .contentType(MediaType.parseMediaType(foto.getTipoContenido()))
-                        .cacheControl(CacheControl.noStore())
-                        .header("X-Content-Type-Options", "nosniff")
-                        .body(foto.getContenido()))
+                .map(foto -> {
+                    // El celular del control manda la versión que ya guardó: si la foto no cambió, 304 sin la imagen.
+                    String etag = "\"" + id + "-" + foto.getActualizadoEn() + "-" + foto.getContenido().length + "\"";
+                    if (etag.equals(siCoincide)) {
+                        return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).cacheControl(CacheControl.noStore()).<byte[]>build();
+                    }
+                    return ResponseEntity.ok()
+                            .contentType(MediaType.parseMediaType(foto.getTipoContenido()))
+                            .cacheControl(CacheControl.noStore())
+                            .eTag(etag)
+                            .header("X-Content-Type-Options", "nosniff")
+                            .body(foto.getContenido());
+                })
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 

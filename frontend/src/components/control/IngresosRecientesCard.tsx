@@ -34,12 +34,15 @@ const ESTADOS = {
   alCierre: { texto: 'Terminó al cierre', clase: 'bg-[#EEF2F7] text-[#334155]' },
   expulsado: { texto: 'Expulsado', clase: 'bg-[#FEF2F2] text-[#B91C1C]' },
   ausente: { texto: 'No ingresó', clase: 'bg-[#FFFBEB] text-[#B45309]' },
+  pendiente: { texto: 'Sin enviar', clase: 'bg-[#FFF7E6] text-[#92400E]' },
 }
 
 const desdeIngreso = (f: IngresoReciente): Fila => {
   const expulsado = !!f.fechaHoraExpulsion && !f.expulsionAnulada
-  const estado = expulsado ? { ...ESTADOS.expulsado, texto: `Expulsado ${hora(f.fechaHoraExpulsion)!.slice(0, 5)}` }
+  const base = expulsado ? { ...ESTADOS.expulsado, texto: `Expulsado ${hora(f.fechaHoraExpulsion)!.slice(0, 5)}` }
     : f.salidaAlCierre ? ESTADOS.alCierre : f.fechaHoraSalida ? ESTADOS.salio : ESTADOS.enExamen
+  // Marcado sin conexión: el estado real, avisando que aún no llegó al servidor.
+  const estado = f.pendienteSincronizacion ? { texto: `${base.texto} · sin enviar`, clase: ESTADOS.pendiente.clase } : base
   const detalles = [
     f.traslado && `Trasladado ${f.traslado} · ${hora(f.fechaHoraTraslado)!.slice(0, 5)}`,
     expulsado && f.motivoExpulsion,

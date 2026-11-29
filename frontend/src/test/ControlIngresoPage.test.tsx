@@ -462,11 +462,11 @@ describe('ControlIngresoPage', () => {
     const detalle = screen.getByLabelText(/Detalle adicional/)
 
     fireEvent.change(detalle, { target: { value: '???????' } })
-    expect(screen.getByText('El detalle adicional solo permite letras, números y espacios')).toBeInTheDocument()
+    expect(screen.getByText('El detalle adicional debe tener letras o números, no solo signos')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirmar Denegación' })).toBeDisabled()
 
     fireEvent.change(detalle, { target: { value: 'Sin credencial ’oficial’' } })
-    expect(screen.getByText('El detalle adicional solo permite letras, números y espacios')).toBeInTheDocument()
+    expect(screen.getByText('El detalle adicional tiene caracteres no permitidos: ’')).toBeInTheDocument()
 
     fireEvent.change(detalle, { target: { value: 'a'.repeat(520) } })
     expect(detalle).toHaveValue('a'.repeat(100))

@@ -18,6 +18,10 @@ export function enlaceIncidencia(inc: IncidenciaHoy): { a: string; texto: string
     case 'EXCEPCION':
       parametros.set('pestana', 'excepciones')
       return { a: `${base}/informacion?${parametros}`, texto: 'Ver en Excepciones' }
+    case 'QR_DUPLICADO':
+      parametros.set('pestana', 'intentos')
+      parametros.set('hora', inc.fechaHora.slice(0, 16))
+      return { a: `${base}/informacion?${parametros}`, texto: 'Ver el reporte de QR duplicado' }
     default:
       parametros.set('pestana', 'intentos')
       parametros.set('hora', inc.fechaHora.slice(0, 16))

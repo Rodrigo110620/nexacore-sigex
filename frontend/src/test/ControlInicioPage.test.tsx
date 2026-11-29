@@ -88,13 +88,13 @@ describe('ControlInicioPage (sección 17 de Figma)', () => {
     expect(within(banner).getByRole('heading', { name: '¡Buenos días, Ana!' })).toBeInTheDocument()
     expect(within(banner).getByText('Hoy hay 4 exámenes · 1 en curso. Tus registros se guardan con tu nombre.')).toBeInTheDocument()
     expect(within(banner).getByText(/21[.,]4 %/)).toBeInTheDocument()
-    expect(within(banner).getByRole('link', { name: /Escanear QR/ })).toHaveAttribute('href', '/dashboard/control/7/identificar')
+    expect(within(banner).getByRole('link', { name: /Escanear QR/ })).toHaveAttribute('href', '/dashboard/control/7/identificar?modo=qr')
 
     const enCurso = screen.getByRole('article', { name: 'Examen en curso: Cálculo I' })
     expect(within(enCurso).getByText('42')).toBeInTheDocument()
     expect(within(enCurso).getByText('Aula 204')).toBeInTheDocument()
-    expect(within(enCurso).getByRole('link', { name: 'Escanear QR en Cálculo I' })).toHaveAttribute('href', '/dashboard/control/7/identificar')
-    expect(within(enCurso).getByRole('link', { name: 'Buscar por CI o código en Cálculo I' })).toHaveAttribute('href', '/dashboard/control/7/identificar')
+    expect(within(enCurso).getByRole('link', { name: 'Escanear QR en Cálculo I' })).toHaveAttribute('href', '/dashboard/control/7/identificar?modo=qr')
+    expect(within(enCurso).getByRole('link', { name: 'Buscar por CI o código en Cálculo I' })).toHaveAttribute('href', '/dashboard/control/7/identificar?modo=codigo')
     expect(within(enCurso).getByRole('link', { name: 'Ver ingresos de Cálculo I' })).toHaveAttribute('href', '/dashboard/control/7')
     expect(screen.getAllByRole('article', { name: /Examen en curso/ })).toHaveLength(1)
 

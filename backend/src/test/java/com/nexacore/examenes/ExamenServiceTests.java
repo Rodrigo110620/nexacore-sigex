@@ -454,6 +454,116 @@ class ExamenServiceTests {
         });
     }
 
+    // ── Tipo de examen (V69): uno de cada tipo por grupo y en el orden de la UMSS ──
+
+    @Test
+    void elTipoDeExamenSeGuardaYSeDevuelve() {
+        prepararCatalogo();
+        prepararRespuesta();
+        prepararRegistro();
+        when(examenRepository.vigentesDelParalelo(PARALELO)).thenReturn(List.of());
+
+        ExamenResponse creado = service.crear(conTipo("SEGUNDA_INSTANCIA"));
+
+        assertThat(creado.tipo()).isEqualTo("SEGUNDA_INSTANCIA");
+        ArgumentCaptor<Examen> guardado = ArgumentCaptor.forClass(Examen.class);
+        verify(examenRepository).save(guardado.capture());
+        assertThat(guardado.getValue().getTipo()).isEqualTo("SEGUNDA_INSTANCIA");
+    }
+
+    @Test
+    void elGrupoNoTieneDosExamenesDelMismoTipo() {
+        prepararCatalogo();
+        prepararRegistro();
+        when(examenRepository.vigentesDelParalelo(PARALELO))
+                .thenReturn(List.of(deTipo(70, "PRIMER_PARCIAL", FECHA.minusDays(20))));
+
+        assertThatThrownBy(() -> service.crear(conTipo("PRIMER_PARCIAL")))
+                .isInstanceOf(ConflictoExamenException.class)
+                .hasMessageContaining("Este grupo ya tiene un primer parcial");
+        verify(examenRepository, never()).save(any());
+    }
+
+    @Test
+    void losParcialesElFinalYLaSegundaInstanciaVanEnOrden() {
+        prepararCatalogo();
+        prepararRegistro();
+        // El segundo parcial ya está programado después de la fecha del nuevo «primero».
+        when(examenRepository.vigentesDelParalelo(PARALELO))
+                .thenReturn(List.of(deTipo(71, "SEGUNDO_PARCIAL", FECHA.minusDays(1))));
+        assertThatThrownBy(() -> service.crear(conTipo("PRIMER_PARCIAL")))
+                .isInstanceOf(ConflictoExamenException.class)
+                .hasMessageContaining("El primer parcial tiene que ser antes del segundo parcial");
+
+        // La segunda instancia es después del final.
+        when(examenRepository.vigentesDelParalelo(PARALELO))
+                .thenReturn(List.of(deTipo(72, "FINAL", FECHA.plusDays(2))));
+        assertThatThrownBy(() -> service.crear(conTipo("SEGUNDA_INSTANCIA")))
+                .isInstanceOf(ConflictoExamenException.class)
+                .hasMessageContaining("La segunda instancia tiene que ser después del examen final");
+        verify(examenRepository, never()).save(any());
+    }
+
+    @Test
+    void elTercerParcialVaEntreElSegundoYElFinalYLaMesaVaAparte() {
+        prepararCatalogo();
+        prepararRespuesta();
+        prepararRegistro();
+        when(examenRepository.vigentesDelParalelo(PARALELO)).thenReturn(List.of(
+                deTipo(73, "SEGUNDO_PARCIAL", FECHA.minusDays(10)),
+                deTipo(74, "FINAL", FECHA.plusDays(10)),
+                deTipo(75, "PRIMER_PARCIAL", FECHA.plusDays(30)))); // fuera de orden, pero la mesa no cuenta el orden
+
+        assertThat(service.crear(conTipo("MESA")).tipo()).isEqualTo("MESA");
+        when(examenRepository.vigentesDelParalelo(PARALELO)).thenReturn(List.of(
+                deTipo(73, "SEGUNDO_PARCIAL", FECHA.minusDays(10)),
+                deTipo(74, "FINAL", FECHA.plusDays(10))));
+        assertThat(service.crear(conTipo("TERCER_PARCIAL")).tipo()).isEqualTo("TERCER_PARCIAL");
+    }
+
+    @Test
+    void unTipoDesconocidoSeRechaza() {
+        prepararCatalogo();
+        prepararRegistro();
+        assertThatThrownBy(() -> service.crear(conTipo("QUIZ")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("no existe");
+    }
+
+    @Test
+    void alEditarSinTipoSeConservaYAlCambiarloSeValida() {
+        prepararCatalogo();
+        prepararRespuesta();
+        Examen actual = deTipo(76, "PRIMER_PARCIAL", FECHA);
+        when(examenRepository.findById(any())).thenReturn(Optional.of(actual));
+        when(examenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(examenRepository.vigentesDelParalelo(PARALELO))
+                .thenReturn(List.of(actual, deTipo(77, "FINAL", FECHA.plusDays(20))));
+
+        assertThat(service.actualizar(76, PARALELO, actualizarRequest(LocalTime.of(9, 0), 90)).tipo())
+                .isEqualTo("PRIMER_PARCIAL");
+        assertThatThrownBy(() -> service.actualizar(76, PARALELO, actualizarConTipo("FINAL")))
+                .isInstanceOf(ConflictoExamenException.class)
+                .hasMessageContaining("Este grupo ya tiene un examen final");
+    }
+
+    private static Examen deTipo(int idExamen, String tipo, LocalDate fecha) {
+        Examen examen = examen(idExamen, OTRO_AMBIENTE, DOCENTE, LocalTime.of(9, 0), 90);
+        examen.setFecha(fecha);
+        examen.setTipo(tipo);
+        return examen;
+    }
+
+    private static CrearExamenRequest conTipo(String tipo) {
+        return new CrearExamenRequest("Cálculo I", "Ana Rojas", FECHA, LocalTime.of(9, 0), 90, AMBIENTE,
+                List.of(), List.of(), MATERIA, DOCENTE, null, null, null, null, tipo);
+    }
+
+    private static ActualizarExamenRequest actualizarConTipo(String tipo) {
+        return new ActualizarExamenRequest("Cálculo I", "Ana Rojas", FECHA, LocalTime.of(9, 0), 90, AMBIENTE,
+                List.of(), List.of(), MATERIA, DOCENTE, List.of(), List.of(), null, null, null, tipo);
+    }
+
     private static CrearExamenRequest crearConAulas(List<Integer> adicionales) {
         // Con aulas adicionales hace falta personal de control: uno por cada una.
         List<Integer> personal = java.util.stream.IntStream.range(0, adicionales.size()).mapToObj(i -> 900 + i).toList();

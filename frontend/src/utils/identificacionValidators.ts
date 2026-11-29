@@ -61,7 +61,9 @@ export function validarIdentificador(tipo: TipoIdentificacion, valor: string): s
   const caracter = caracterNoPermitido(valor, campo)
   if (caracter) return caracter
   const digitos = DIGITOS_IDENTIFICADOR[tipo]
-  if (valor.length !== digitos) return `${campo} debe tener exactamente ${digitos} dígitos`
+  // C.I. de 7 u 8 dígitos, como al registrar al estudiante.
+  if (tipo === 'ci' && valor.length !== 7 && valor.length !== 8) return `${campo} debe tener 7 u 8 dígitos`
+  if (tipo === 'codigo' && valor.length !== digitos) return `${campo} debe tener exactamente ${digitos} dígitos`
   if (/^0+$/.test(valor)) return `${campo} no puede ser solo ceros`
   return tipo === 'codigo' ? motivoCodigoFicticio(valor, campo) : null
 }

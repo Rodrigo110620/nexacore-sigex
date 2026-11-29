@@ -40,6 +40,9 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private final int maxRequests;
     private final long windowMs;
     private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
+    private final AtomicInteger peticiones = new AtomicInteger();
+    private static final int LIMPIAR_CADA = 200;
+    private static final int MAXIMO_VENTANAS = 10_000;
 
     public AuthRateLimitFilter(
             ObjectMapper objectMapper,
@@ -72,6 +75,10 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         String key = clientKey(request) + "|" + normalizePath(request);
         long now = System.currentTimeMillis();
+        // Cada tanto se borran las ventanas vencidas: sin esto el mapa crecía con cada IP para siempre.
+        if (peticiones.incrementAndGet() % LIMPIAR_CADA == 0 || windows.size() > MAXIMO_VENTANAS) {
+            windows.entrySet().removeIf(e -> now - e.getValue().startMs >= windowMs);
+        }
         Window window = windows.compute(key, (k, existing) -> {
             if (existing == null || now - existing.startMs >= windowMs) {
                 return new Window(now, new AtomicInteger(1));

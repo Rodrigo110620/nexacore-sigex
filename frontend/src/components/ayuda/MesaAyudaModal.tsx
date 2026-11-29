@@ -43,7 +43,7 @@ const TEMAS: Tema[] = [
     explicacion: 'Depende de tu rol: los estudiantes activan su propia cuenta; las del personal (docentes y control) las crea el administrador.',
     pasos: [
       'Si eres estudiante y nunca ingresaste, primero activa tu cuenta (elige el tema «Activar mi cuenta de estudiante»).',
-      'Si eres docente o personal de control, el administrador crea tu cuenta y te llega por correo una contraseña temporal para el primer ingreso.',
+      'Si eres docente o personal de control, el administrador crea tu cuenta y te llega por correo un enlace para crear tu contraseña (vence en 72 horas; si vence, pide al administrador que te reenvíe el acceso).',
       'Si tu cuenta ya existía y no entra, revisa que el correo esté bien escrito y que no tengas las mayúsculas activadas.',
       'Después de varios intentos fallidos la cuenta se bloquea 15 minutos por seguridad: espera ese tiempo e inténtalo de nuevo.',
     ],

@@ -100,7 +100,7 @@ public final class TextoTraslado {
     }
 
     /**
-     * Formato oración: primera letra en mayúscula y el resto en minúscula, salvo las palabras con
+     * Formato oración: mayúscula al inicio de cada oración y el resto en minúscula, salvo las palabras con
      * números, que son códigos de aula y se dejan en mayúscula ("Se trasladó al aula 690B").
      */
     public static String formatoOracion(String texto) {
@@ -108,8 +108,20 @@ public final class TextoTraslado {
         for (int i = 0; i < palabras.length; i++) {
             if (palabras[i].chars().anyMatch(Character::isDigit)) palabras[i] = palabras[i].toUpperCase(ES);
         }
-        String resultado = String.join(" ", palabras);
-        return resultado.isEmpty() ? resultado
-                : resultado.substring(0, 1).toUpperCase(ES) + resultado.substring(1);
+        // Mayúscula en la primera letra (aunque empiece con «¿» o «¡») y en la que sigue a un punto, «?» o «!».
+        StringBuilder resultado = new StringBuilder(String.join(" ", palabras));
+        boolean inicioDeOracion = true;
+        for (int i = 0; i < resultado.length(); i++) {
+            char c = resultado.charAt(i);
+            if (Character.isLetter(c)) {
+                if (inicioDeOracion) resultado.setCharAt(i, Character.toUpperCase(c));
+                inicioDeOracion = false;
+            } else if (c == '.' || c == '?' || c == '!') {
+                inicioDeOracion = true;
+            } else if (Character.isDigit(c)) {
+                inicioDeOracion = false;
+            }
+        }
+        return resultado.toString();
     }
 }

@@ -148,7 +148,7 @@ export default function RegisterUserModal({ isOpen, onClose, onSuccess }: Regist
             {step === 2 && (
               <div className="flex flex-col gap-5">
                 <PersonalInfoSection form={form} onChange={handleChange} onBlur={handleBlur} onFieldError={showFieldError} />
-                <CredentialsSection form={form} onChange={handleChange} onBlur={handleBlur} onFieldError={showFieldError} soloCorreo />
+                <CredentialsSection form={form} onChange={handleChange} onBlur={handleBlur} onFieldError={showFieldError} soloCorreo correoSugerido />
               </div>
             )}
 

@@ -49,6 +49,14 @@ public interface ExpulsionRepository extends JpaRepository<Expulsion, Integer> {
                 .map(e -> e.getFechaHora());
     }
 
+    /** Estudiantes del examen con una expulsión vigente desde el último cierre (para las fichas en lote). */
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT DISTINCT x.idEstudiante FROM Expulsion x
+            WHERE x.idExamen = :idExamen AND x.fechaHora > :desde AND x.anuladaEn IS NULL
+            """)
+    java.util.List<Integer> expulsadosDesde(@org.springframework.data.repository.query.Param("idExamen") Integer idExamen,
+                                           @org.springframework.data.repository.query.Param("desde") LocalDateTime desde);
+
     default boolean expulsadoEnSesionActual(Integer idEstudiante, Integer idExamen, LocalDateTime ultimoCierre) {
         return existsByIdEstudianteAndIdExamenAndFechaHoraAfterAndAnuladaEnIsNull(idEstudiante, idExamen,
                 ultimoCierre == null ? DESDE_SIEMPRE : ultimoCierre);

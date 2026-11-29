@@ -251,7 +251,7 @@ public class ControlIngresoService {
                 .orElseThrow(() -> new ControlIngresoException(
                         HttpStatus.NOT_FOUND,
                         "El estudiante no está asociado al examen seleccionado"));
-        verificarIngresoAbierto(asistencia);
+        verificarIngresoAbierto(asistencia, horaDispositivoOpcional(request.fechaHoraDispositivo()));
 
         String justificacionManual = null;
         if (request.ingresoManual()) {
@@ -381,6 +381,11 @@ public class ControlIngresoService {
      * en la petición para no reinterpretar una hora UTC como si fuera local. Si un cliente antiguo
      * no la envía, se mantiene el comportamiento anterior para no romper controles en curso.
      */
+    /** La hora del dispositivo si llegó (validada como en horaDispositivo); null si no. */
+    private LocalDateTime horaDispositivoOpcional(String valor) {
+        return valor == null || valor.isBlank() ? null : horaDispositivo(valor);
+    }
+
     private LocalDateTime horaDispositivo(String valor) {
         if (valor == null || valor.isBlank()) return asistenciaRepository.obtenerFechaHoraServidor();
         try {
@@ -428,18 +433,22 @@ public class ControlIngresoService {
         if (examen == null || examen.getFecha() == null || examen.getHoraInicio() == null || examen.getDuracionMinutos() == null) {
             return null;
         }
-        java.time.LocalTime inicio = examen.getHoraInicio();
-        java.time.LocalTime fin = inicio.plusMinutes(examen.getDuracionMinutos());
+        // Con fecha y hora: un examen que pasa la medianoche (22:30 + 90 min) «terminaba» a las 00:00, antes de
+        // empezar, y no se cruzaba con nada.
+        LocalDateTime inicio = examen.getFecha().atTime(examen.getHoraInicio());
+        LocalDateTime fin = inicio.plusMinutes(examen.getDuracionMinutos());
         for (AsistenciaExamenRepository.IngresoEnCurso otro : asistenciaRepository.ingresosEnCursoDelDia(
                 asistencia.getId().getIdEstudiante(), asistencia.getId().getIdExamen(), examen.getFecha())) {
             if (otro.horaInicio() == null || otro.duracionMinutos() == null) continue;
-            java.time.LocalTime otroFin = otro.horaInicio().plusMinutes(otro.duracionMinutos());
-            if (inicio.isBefore(otroFin) && otro.horaInicio().isBefore(fin)) {
+            LocalDateTime otroInicio = examen.getFecha().atTime(otro.horaInicio());
+            LocalDateTime otroFin = otroInicio.plusMinutes(otro.duracionMinutos());
+            if (inicio.isBefore(otroFin) && otroInicio.isBefore(fin)) {
                 String desde = otro.fechaHoraIngreso() == null ? ""
                         : " desde las " + otro.fechaHoraIngreso().toLocalTime().withNano(0).toString().substring(0, 5);
-                return "Ya está rindiendo " + otro.materia() + (otro.aula() == null ? "" : " en el aula " + otro.aula())
-                        + desde + ", que se cruza en horario con este examen. Para ingresar aquí debe registrarse "
-                        + "antes su salida de ese examen.";
+                // De dos exámenes que se cruzan, el estudiante rinde solo uno: salir del otro no lo habilita aquí.
+                return (otro.fechaHoraSalida() == null ? "Ya está rindiendo " : "Ya rindió ") + otro.materia()
+                        + (otro.aula() == null ? "" : " en el aula " + otro.aula()) + desde
+                        + ", que se cruza en horario con este examen. Un estudiante rinde solo uno de los exámenes que se cruzan.";
             }
         }
         return null;
@@ -477,10 +486,14 @@ public class ControlIngresoService {
     /**
      * Un examen cancelado o ya terminado no admite más ingresos (ni autorizar ni denegar). Los
      * reportes de incidentes (intentos, aula incorrecta, QR duplicado, foto) siguen permitidos.
+     * Con la hora del dispositivo (marcación hecha sin conexión que llega después), el cierre se mide con esa hora:
+     * si el servidor estuvo caído todo el examen, los ingresos registrados a tiempo no se pierden al sincronizar.
+     * La apertura se sigue midiendo con la hora del servidor: un reloj adelantado no abre el control antes de tiempo.
      */
-    private void verificarIngresoAbierto(AsistenciaExamen asistencia) {
+    private void verificarIngresoAbierto(AsistenciaExamen asistencia, LocalDateTime horaDelRegistro) {
         LocalDateTime ahora = asistenciaRepository.obtenerFechaHoraServidor();
-        String estado = EstadoExamen.de(asistencia.getExamen(), ahora);
+        LocalDateTime momento = horaDelRegistro != null && horaDelRegistro.isBefore(ahora) ? horaDelRegistro : ahora;
+        String estado = EstadoExamen.de(asistencia.getExamen(), momento);
         if (EstadoExamen.CANCELADO.equals(estado)) {
             throw new ControlIngresoException(HttpStatus.CONFLICT, "El examen fue cancelado; no se pueden registrar ingresos.");
         }
@@ -514,8 +527,8 @@ public class ControlIngresoService {
         String detalle = ValidacionTextoLibre.validarOpcional(
                 request.detalleDenegacion(), "El detalle adicional", 10, DETALLE_DENEGACION_MAX);
         if (detalle != null) {
-            if (!detalle.matches("[\\p{L}\\p{N} ]+") || detalle.contains("  "))
-                throw new ControlIngresoException(HttpStatus.BAD_REQUEST, "El detalle adicional solo permite letras, números y un espacio entre palabras");
+            // Admite los signos de ValidacionTextoLibre (. , : ; - ( ) ¿ ? ¡ !); los espacios de más se corrigen solos.
+            detalle = detalle.replaceAll("\\s+", " ");
             validarTextoLibre(detalle);
             detalle = detalle.toLowerCase(java.util.Locale.forLanguageTag("es"));
             var primera = java.util.regex.Pattern.compile("\\p{L}").matcher(detalle);
@@ -529,7 +542,7 @@ public class ControlIngresoService {
                 .orElseThrow(() -> new ControlIngresoException(HttpStatus.UNAUTHORIZED, "No se encontró el usuario autenticado"));
         AsistenciaExamen asistencia = asistenciaRepository.buscarParaAutorizar(request.idEstudiante(), request.idExamen())
                 .orElseThrow(() -> new ControlIngresoException(HttpStatus.NOT_FOUND, "El estudiante no está asociado al examen seleccionado"));
-        verificarIngresoAbierto(asistencia);
+        verificarIngresoAbierto(asistencia, horaDispositivoOpcional(request.fechaHoraDispositivo()));
         if (asistencia.getFechaHoraIngreso() != null) {
             throw new ControlIngresoException(HttpStatus.CONFLICT,
                     "No se puede denegar un ingreso que ya fue autorizado");
@@ -583,19 +596,30 @@ public class ControlIngresoService {
                 .orElseThrow(() -> new ControlIngresoException(
                         HttpStatus.NOT_FOUND,
                         "El estudiante no está asociado al examen seleccionado"));
-        var examen = asistencia.getExamen();
         var estudiante = asistencia.getEstudiante();
         String nombreCompleto = (estudiante.getNombre() + " " + estudiante.getApellidos()).trim();
         NormasExamenService.NormasDeEstudiante normas = normasExamenService.leerParaEstudiante(
                 idExamen, estudiante.getId(), nombreCompleto);
-        var fila = estudianteRepository.identificarPorCodigoSis(estudiante.getCodigoSis(), idExamen);
+        var fila = estudianteRepository.identificarPorCodigoSis(estudiante.getCodigoSis(), idExamen).orElse(null);
         // Aula donde está realmente asignado el estudiante (puede haber cambiado por reasignación).
+        String aulaIngreso = asistencia.getIdAmbienteIngreso() != null
+                ? ambienteRepository.findById(asistencia.getIdAmbienteIngreso()).map(Ambiente::getNombre).orElse(null)
+                : null;
+        boolean expulsado = expulsionRepository != null && sesionExamenService != null
+                && expulsionRepository.expulsadoEnSesionActual(idEstudiante, idExamen, sesionExamenService.ultimoCierre(idExamen));
+        return armarContexto(idExamen, asistencia, normas, fila, aulaIngreso, expulsado);
+    }
+
+    /** La ficha a partir de lo ya leído: la usan la consulta de un estudiante y la de todo el examen. */
+    private ContextoControlIngresoResponse armarContexto(Integer idExamen, AsistenciaExamen asistencia,
+            NormasExamenService.NormasDeEstudiante normas, com.nexacore.examenes.dto.EstudianteExamenFila fila,
+            String aulaIngreso, boolean expulsado) {
+        var examen = asistencia.getExamen();
+        var estudiante = asistencia.getEstudiante();
+        Integer idEstudiante = estudiante.getId();
+        String nombreCompleto = (estudiante.getNombre() + " " + estudiante.getApellidos()).trim();
         // Si aún no tiene aula de ingreso, se muestra el aula del examen como referencia.
-        String ambienteEstudiante = asistencia.getIdAmbienteIngreso() != null
-                ? ambienteRepository.findById(asistencia.getIdAmbienteIngreso())
-                        .map(Ambiente::getNombre)
-                        .orElse(examen.getAmbiente().getNombre())
-                : examen.getAmbiente().getNombre();
+        String ambienteEstudiante = aulaIngreso != null ? aulaIngreso : examen.getAmbiente().getNombre();
         return new ContextoControlIngresoResponse(
                 idEstudiante,
                 nombreCompleto,
@@ -613,13 +637,46 @@ public class ControlIngresoService {
                 asistencia.getMotivoInhabilitacion(),
                 asistencia.getFechaHoraIngreso() != null,
                 asistencia.getFechaHoraIngreso(),
-                fila.map(com.nexacore.examenes.dto.EstudianteExamenFila::carrera).orElse(null),
+                fila == null ? null : fila.carrera(),
                 estudiante.getCondicion(),
-                EstudianteService.fotoUrl(idEstudiante,
-                        fila.map(com.nexacore.examenes.dto.EstudianteExamenFila::tieneFoto).orElse(false)),
+                EstudianteService.fotoUrl(idEstudiante, fila != null && fila.tieneFoto()),
                 asistencia.getFechaHoraSalida(),
-                expulsionRepository != null && sesionExamenService != null
-                        && expulsionRepository.expulsadoEnSesionActual(idEstudiante, idExamen, sesionExamenService.ultimoCierre(idExamen)));
+                expulsado);
+    }
+
+    /**
+     * Las fichas de todos los estudiantes del examen en una sola respuesta: el celular del control las guarda para
+     * trabajar sin conexión (antes pedía una por estudiante). Con unas pocas consultas para todo el examen (normas,
+     * carreras y fotos, aulas y expulsiones), no unas seis por estudiante.
+     */
+    @Transactional(readOnly = true)
+    public List<ContextoControlIngresoResponse> consultarContextosDelExamen(Integer idExamen) {
+        List<AsistenciaExamen> asistencias = asistenciaRepository.buscarPorIdExamen(idExamen);
+        if (asistencias.isEmpty()) return List.of();
+        var normas = normasExamenService.activas(idExamen);
+        Map<Integer, com.nexacore.examenes.dto.EstudianteExamenFila> filas = new java.util.HashMap<>();
+        estudianteRepository.listarAsignadosAlExamen(idExamen, "TODOS", org.springframework.data.domain.Pageable.unpaged())
+                .forEach(f -> filas.put(f.idEstudiante(), f));
+        Map<Integer, String> aulas = new java.util.HashMap<>();
+        ambienteRepository.findAllById(asistencias.stream().map(AsistenciaExamen::getIdAmbienteIngreso)
+                        .filter(java.util.Objects::nonNull).distinct().toList())
+                .forEach(a -> aulas.put(a.getId(), a.getNombre()));
+        java.util.Set<Integer> expulsados = expulsionRepository == null || sesionExamenService == null ? java.util.Set.of()
+                : new java.util.HashSet<>(expulsionRepository.expulsadosDesde(idExamen,
+                        java.util.Objects.requireNonNullElse(sesionExamenService.ultimoCierre(idExamen),
+                                com.nexacore.examenes.repositories.ExpulsionRepository.DESDE_SIEMPRE)));
+        java.util.Set<Integer> vistos = new java.util.HashSet<>();
+        List<ContextoControlIngresoResponse> fichas = new java.util.ArrayList<>();
+        for (AsistenciaExamen a : asistencias) {
+            var estudiante = a.getEstudiante();
+            if (!vistos.add(estudiante.getId())) continue;
+            String nombre = (estudiante.getNombre() + " " + estudiante.getApellidos()).trim();
+            fichas.add(armarContexto(idExamen, a, normasExamenService.paraEstudiante(normas, estudiante.getId(), nombre),
+                    filas.get(estudiante.getId()),
+                    a.getIdAmbienteIngreso() == null ? null : aulas.get(a.getIdAmbienteIngreso()),
+                    expulsados.contains(estudiante.getId())));
+        }
+        return fichas;
     }
 
     @Transactional(readOnly = true)
@@ -1040,8 +1097,8 @@ public class ControlIngresoService {
                 .orElseThrow(() -> new ControlIngresoException(
                         HttpStatus.NOT_FOUND,
                         "El estudiante no está asociado al examen seleccionado"));
-        
-        verificarIngresoAbierto(asistencia);
+
+        verificarIngresoAbierto(asistencia, horaDispositivoOpcional(request.fechaHoraDispositivo()));
 
         // 4. Tampoco trasladar a un estudiante expulsado
         LocalDateTime cierre = sesionExamenService.ultimoCierre(idExamen);

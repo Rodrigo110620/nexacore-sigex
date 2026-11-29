@@ -67,9 +67,11 @@ class HistorialPresentacion {
         tipo("INTENTO_INGRESO_REGISTRADO", "Control", "Incidencia");
         tipo("AULA_INCORRECTA_REGISTRADA", "Control", "Incidencia");
         tipo("QR_DUPLICADO_REPORTADO", "Control", "Incidencia");
+        tipo("QR_DUPLICADO_REVISADO", "Control", "Revisar");
         tipo("USUARIOS_IMPORTADOS", "Usuarios", "Importar");
         tipo("MATERIAS_ASIGNADAS", "Usuarios", "Asignar");
         tipo("CONTRASENA_CAMBIADA", "Usuarios", "Editar");
+        tipo("ACCESO_REENVIADO", "Usuarios", "Reenviar");
         tipo("MI_FOTO_CAMBIADA", "Usuarios", "Editar");
         tipo("MI_FOTO_QUITADA", "Usuarios", "Eliminar");
         tipo("AMBIENTE_CREADO", "Ambientes", "Crear");
@@ -133,6 +135,7 @@ class HistorialPresentacion {
         CAMPOS_EXAMEN.put("idAmbiente", "Aula");
         CAMPOS_EXAMEN.put("idDocente", "Docente");
         CAMPOS_EXAMEN.put("idMateria", "Materia");
+        CAMPOS_EXAMEN.put("tipo", "Tipo de examen");
         CAMPOS_EXAMEN.put("estado", "Estado");
         CAMPOS_EXAMEN.put("modoReparto", "Reparto de aulas");
         CAMPOS_EXAMEN.put("normas", "Normas");
@@ -241,6 +244,10 @@ class HistorialPresentacion {
                 Vista v = enExamen(d, "Reportó un QR duplicado de ");
                 yield new Vista(v.objetivo(), v.resumen(), v.motivo(), datos(d, "presentado", "Quien lo presentó"));
             }
+            case "QR_DUPLICADO_REVISADO" -> {
+                Vista v = enExamen(d, "Revisó el reporte de QR duplicado de ");
+                yield new Vista(v.objetivo(), v.resumen(), null, datos(d, "presentado", "Quien lo presentó"));
+            }
             case "MATERIAS_ASIGNADAS" -> {
                 List<Diferencia> materias = new ArrayList<>();
                 d.path("idMaterias").forEach(m -> materias.add(new Diferencia("Materia", null, materia(m.asInt()))));
@@ -248,6 +255,7 @@ class HistorialPresentacion {
                         + " al docente", null, materias);
             }
             case "CONTRASENA_CAMBIADA" -> new Vista("Su cuenta", "Cambió su contraseña", null, List.of());
+            case "ACCESO_REENVIADO" -> new Vista(texto(d, "nombre"), "Le reenvió el enlace para crear su contraseña a " + texto(d, "email"), null, List.of());
             case "MI_FOTO_CAMBIADA" -> new Vista("Su cuenta", "Cambió su foto de perfil", null, List.of());
             case "MI_FOTO_QUITADA" -> new Vista("Su cuenta", "Quitó su foto de perfil", null, List.of());
             case "AYUDA_ATENDIDA" -> new Vista(texto(d, "nombre"),
@@ -364,6 +372,8 @@ class HistorialPresentacion {
             case "idDocente" -> usuario(v.asInt());
             case "idMateria" -> materia(v.asInt());
             case "modoReparto" -> "ALFABETICO".equalsIgnoreCase(v.asText()) ? "Alfabético" : capital(v.asText());
+            case "tipo" -> java.util.Objects.requireNonNullElse(
+                    com.nexacore.examenes.utils.TipoExamen.etiquetaDe(v.asText()), capital(v.asText()));
             default -> capital(v.asText());
         };
     }
@@ -463,11 +473,13 @@ class HistorialPresentacion {
         if (idExamen == 0) return null;
         return nombre("examen:" + idExamen + ":" + idParalelo, () -> {
             List<String> r = jdbc.query("""
-                    SELECT m.nombre, p.nombre_grupo FROM examen e
+                    SELECT m.nombre, p.nombre_grupo, e.tipo FROM examen e
                     JOIN materia m ON m.id_materia = e.id_materia
                     LEFT JOIN paralelo p ON p.id_paralelo = e.id_paralelo
                     WHERE e.id_examen = ?""" + (idParalelo == null ? "" : " AND e.id_paralelo = ?"),
-                    (rs, i) -> rs.getString(1) + (rs.getString(2) == null ? "" : " · " + rs.getString(2)),
+                    (rs, i) -> rs.getString(1) + (rs.getString(2) == null ? "" : " · " + rs.getString(2))
+                            + (com.nexacore.examenes.utils.TipoExamen.etiquetaDe(rs.getString(3)) == null ? ""
+                                    : " · " + com.nexacore.examenes.utils.TipoExamen.etiquetaDe(rs.getString(3))),
                     argumentos(idExamen, idParalelo));
             return r.isEmpty() ? "Examen " + idExamen : r.get(0);
         });

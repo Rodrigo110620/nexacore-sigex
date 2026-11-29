@@ -234,9 +234,11 @@ describe('Panel de inicio del estudiante (CTA-03)', () => {
   })
 
   it('sin exámenes lo informa y sin conexión permite reintentar', async () => {
-    vi.mocked(obtenerMisExamenes).mockRejectedValueOnce(new SinConexionError()).mockResolvedValueOnce([])
+    // Sin conexión hasta el reintento (también la conexión en vivo del portal pregunta por los exámenes).
+    vi.mocked(obtenerMisExamenes).mockRejectedValue(new SinConexionError())
     renderEn('/estudiante')
     expect(await screen.findByText(/No hay conexión a Internet/)).toBeInTheDocument()
+    vi.mocked(obtenerMisExamenes).mockResolvedValue([])
     await userEvent.click(screen.getByRole('button', { name: /reintentar/i }))
     expect(await screen.findByText('No tienes exámenes programados')).toBeInTheDocument()
   })

@@ -1,5 +1,6 @@
 package com.nexacore.examenes.services;
 
+import com.nexacore.examenes.utils.TipoExamen;
 import java.time.LocalDateTime;
 import com.nexacore.examenes.dto.EstudianteListResponse;
 import com.nexacore.examenes.dto.MiExamenResponse;
@@ -200,7 +201,9 @@ public class PanelEstudianteService {
                 expulsion.orElse(null),
                 normas.generales(),
                 normas.particulares(),
-                aulaDeOrigen(idExamen, idEstudiante, cierre));
+                aulaDeOrigen(idExamen, idEstudiante, cierre),
+                null,
+                TipoExamen.etiquetaDe(ex.getTipo()));
     }
 
     /** INCI-03: aula donde estaba antes del primer traslado de la sesión actual (null si no lo trasladaron). */

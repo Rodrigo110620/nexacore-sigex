@@ -8,7 +8,7 @@ const ALMACEN = 'fotos'
 /** Se borran las que llevan más de 7 días sin actualizarse. */
 const VIGENCIA_MS = 7 * 24 * 60 * 60 * 1000
 
-interface FotoGuardada { url: string; foto: Blob; guardadaEn: number }
+interface FotoGuardada { url: string; foto: Blob; guardadaEn: number; etag?: string | null }
 
 let abierta: Promise<IDBDatabase | null> | null = null
 function abrir(): Promise<IDBDatabase | null> {
@@ -46,8 +46,20 @@ function operar<T>(modo: IDBTransactionMode, accion: (almacen: IDBObjectStore) =
 /** La clave es la ruta de la foto sin el prefijo de la API (/estudiantes/4/foto). */
 function clave(url: string) { return url.replace(/^.*\/api\/v1/, '') }
 
-export async function guardarFotoOffline(url: string, foto: Blob): Promise<void> {
-  await operar('readwrite', (a) => { a.put({ url: clave(url), foto, guardadaEn: Date.now() } satisfies FotoGuardada) })
+export async function guardarFotoOffline(url: string, foto: Blob, etag?: string | null): Promise<void> {
+  await operar('readwrite', (a) => { a.put({ url: clave(url), foto, guardadaEn: Date.now(), etag: etag ?? null } satisfies FotoGuardada) })
+}
+
+/** Versión (ETag) de la foto guardada; null si no está o se guardó sin versión. */
+export async function etagFotoOffline(url: string): Promise<string | null> {
+  const guardada = await operar<FotoGuardada | undefined>('readonly', (a) => a.get(clave(url)))
+  return guardada?.etag ?? null
+}
+
+/** La foto guardada sigue vigente (el servidor respondió 304): se renueva su fecha para que no la borre la limpieza. */
+export async function renovarFotoOffline(url: string): Promise<void> {
+  const guardada = await operar<FotoGuardada | undefined>('readonly', (a) => a.get(clave(url)))
+  if (guardada) await operar('readwrite', (a) => { a.put({ ...guardada, guardadaEn: Date.now() }) })
 }
 
 export async function fotoOffline(url: string): Promise<Blob | null> {
@@ -66,4 +78,9 @@ export async function limpiarFotosOffline(ahora = Date.now()): Promise<void> {
       c.continue()
     }
   })
+}
+
+/** Al cerrar sesión: no quedan fotos de estudiantes en el dispositivo. */
+export async function borrarFotosOffline(): Promise<void> {
+  await operar('readwrite', (a) => { a.clear() })
 }

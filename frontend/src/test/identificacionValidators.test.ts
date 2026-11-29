@@ -30,9 +30,15 @@ describe('validarIdentificador (BUG-A01)', () => {
     ['7845123A', 'no puede contener letras'],
     ['7845 1236', 'no puede contener espacios'],
     ['7845-1236', 'no puede contener puntos, comas ni caracteres especiales'],
-    ['7845123', 'debe tener exactamente 8 dígitos'],
+    ['784512', 'debe tener 7 u 8 dígitos'],
+    ['784512361', 'debe tener 7 u 8 dígitos'],
     ['00000000', 'no puede ser solo ceros'],
   ])('C.I. "%s" → %s', (valor, motivo) => {
     expect(validarIdentificador('ci', valor)).toBe(`El C.I. ${motivo}`)
   })
+})
+
+it('acepta un C.I. de 7 dígitos, como al registrar al estudiante', () => {
+  expect(validarIdentificador('ci', '7845123')).toBeNull()
+  expect(validarIdentificador('ci', '78451236')).toBeNull()
 })

@@ -98,6 +98,13 @@ describe('ReportesPage (DASH-06 / HU#7)', () => {
     expect(reporteIntentos).toHaveBeenCalledWith(20, 0, 10, '')
   })
 
+  it('abre la pestaña y el periodo que pide el enlace (desde el inicio)', async () => {
+    vi.mocked(reporteIntentos).mockResolvedValue({ contenido: [], pagina: 0, tamano: 10, totalRegistros: 0, totalPaginas: 0 })
+    render(<MemoryRouter initialEntries={['/dashboard/reportes?pestana=expulsiones&periodo=hoy']}><ReportesPage /></MemoryRouter>)
+    expect(screen.getByText('Expulsiones del examen todos')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Hoy' })).toHaveAttribute('aria-checked', 'true')
+  })
+
   it('las expulsiones y excepciones se ven de todos los exámenes o de uno (BUG-G02, G03)', async () => {
     vi.mocked(reporteIntentos).mockResolvedValue({ contenido: [], pagina: 0, tamano: 10, totalRegistros: 0, totalPaginas: 0 })
     render(<MemoryRouter><ReportesPage /></MemoryRouter>)

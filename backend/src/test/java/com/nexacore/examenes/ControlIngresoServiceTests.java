@@ -86,6 +86,41 @@ class ControlIngresoServiceTests {
     }
 
     @Test
+    void unExamenQuePasaLaMedianocheTambienSeCruzaConElQueEstaRindiendo() {
+        // 22:30 + 90 min termina a las 00:00 del día siguiente: antes no se cruzaba con nada (falló el CI a las 22:26).
+        horario("22:30", 90);
+        asistencia.getExamen().setIdAmbiente(5);
+        when(asistenciaRepository.obtenerFechaHoraServidor()).thenReturn(LocalDateTime.parse("2026-09-25T22:31:00"));
+        when(asistenciaRepository.ingresosEnCursoDelDia(10, 20, java.time.LocalDate.parse("2026-09-25"))).thenReturn(List.of(
+                new com.nexacore.examenes.repositories.AsistenciaExamenRepository.IngresoEnCurso(30, java.time.LocalTime.parse("22:30"), 90,
+                        "Materia CRUCE-A", "608", LocalDateTime.parse("2026-09-25T22:30:30"))));
+        var request = new AutorizarIngresoRequest(10, 20, "Sin novedades", true, List.of(), List.of());
+
+        var response = service.autorizar(request, "control@umss.edu.bo");
+
+        assertFalse(response.autorizado());
+        assertEquals("DENEGADO_OTRO_EXAMEN", response.resultado());
+        verify(asistenciaRepository, never()).autorizarConFechaServidor(anyInt(), anyInt(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void siYaSalioDelOtroExamenQueSeCruzaTampocoPuedeIngresarAEste() {
+        horario("16:00", 90);
+        asistencia.getExamen().setIdAmbiente(5);
+        when(asistenciaRepository.ingresosEnCursoDelDia(10, 20, java.time.LocalDate.parse("2026-09-25"))).thenReturn(List.of(
+                new com.nexacore.examenes.repositories.AsistenciaExamenRepository.IngresoEnCurso(30, java.time.LocalTime.parse("15:30"), 90,
+                        "Materia CRUCE-A", "608", LocalDateTime.parse("2026-09-25T15:31:00"), LocalDateTime.parse("2026-09-25T15:50:00"))));
+        var request = new AutorizarIngresoRequest(10, 20, "Sin novedades", true, List.of(), List.of());
+
+        var response = service.autorizar(request, "control@umss.edu.bo");
+
+        assertFalse(response.autorizado());
+        assertEquals("DENEGADO_OTRO_EXAMEN", response.resultado());
+        assertTrue(response.causa().startsWith("Ya rindió Materia CRUCE-A"));
+        verify(asistenciaRepository, never()).autorizarConFechaServidor(anyInt(), anyInt(), anyInt(), anyInt(), any());
+    }
+
+    @Test
     void deniegaPorDecisionControlSinAutorizarAsistencia() {
         var request = new AutorizarIngresoRequest(10, 20, "Documento inválido", false, List.of(), List.of());
         var response = service.denegar(request, "control@umss.edu.bo");
@@ -704,6 +739,48 @@ class ControlIngresoServiceTests {
         assertTrue(error.getMessage().contains("ya terminó"));
         assertThrows(ControlIngresoException.class, () -> service.denegar(denegar, "control@umss.edu.bo"));
         verify(asistenciaRepository, never()).autorizarConFechaServidor(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void elIngresoHechoSinConexionDuranteElExamenSeAceptaAunqueLlegueDespuesDelCierre() {
+        horario("13:00", 120); // terminó a las 15:00; el servidor ya marca las 16:00
+        asistencia.getExamen().setIdAmbiente(5);
+        when(asistenciaRepository.autorizarConHoraDispositivo(10, 20, 5, 7, "Sin novedades",
+                LocalDateTime.parse("2026-09-25T13:05:00"))).thenReturn(1);
+        when(asistenciaRepository.obtenerFechaHoraIngreso(10, 20)).thenReturn(LocalDateTime.parse("2026-09-25T13:05:00"));
+        var request = new AutorizarIngresoRequest(10, 20, "Sin novedades", true, List.of(), List.of(), null,
+                "2026-09-25T13:05:00-04:00");
+
+        service.autorizar(request, "control@umss.edu.bo");
+
+        verify(asistenciaRepository).autorizarConHoraDispositivo(10, 20, 5, 7, "Sin novedades",
+                LocalDateTime.parse("2026-09-25T13:05:00"));
+    }
+
+    @Test
+    void laMarcacionHechaDespuesDelCierreSeRechazaAunqueTraigaLaHoraDelDispositivo() {
+        horario("13:00", 120);
+        var autorizar = new AutorizarIngresoRequest(10, 20, "Sin novedades", true, List.of(), List.of(), null,
+                "2026-09-25T15:10:00-04:00");
+        var denegar = new AutorizarIngresoRequest(10, 20, "Documento inválido", false, List.of(), List.of(), null,
+                "2026-09-25T15:10:00-04:00");
+
+        ControlIngresoException error = assertThrows(ControlIngresoException.class,
+                () -> service.autorizar(autorizar, "control@umss.edu.bo"));
+        assertTrue(error.getMessage().contains("ya terminó"));
+        assertThrows(ControlIngresoException.class, () -> service.denegar(denegar, "control@umss.edu.bo"));
+        verify(asistenciaRepository, never()).autorizarConHoraDispositivo(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void unRelojAdelantadoNoAbreElControlAntesDeTiempo() {
+        horario("17:00", 120); // abre a las 16:45; el servidor marca las 16:00
+        var request = new AutorizarIngresoRequest(10, 20, "Sin novedades", true, List.of(), List.of(), null,
+                "2026-09-25T17:10:00-04:00");
+
+        ControlIngresoException error = assertThrows(ControlIngresoException.class,
+                () -> service.autorizar(request, "control@umss.edu.bo"));
+        assertTrue(error.getMessage().contains("se habilita"));
     }
 
     @Test

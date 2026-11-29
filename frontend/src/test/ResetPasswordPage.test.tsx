@@ -19,6 +19,17 @@ describe('Restablecer contraseña · enlace no válido (sección 3 del diseño)'
     expect(estadoEnlaceReset).toHaveBeenCalledWith('abc')
   })
 
+  it('el enlace de una cuenta nueva (?nuevo=1) invita a crear la contraseña y, si venció, dice que valía 72 horas', async () => {
+    vi.mocked(estadoEnlaceReset).mockResolvedValue(true)
+    const { unmount } = abrir('/reset-password?token=abc&nuevo=1')
+    expect(await screen.findByRole('heading', { name: 'Crea tu contraseña' })).toBeInTheDocument()
+    unmount()
+    vi.mocked(estadoEnlaceReset).mockResolvedValue(false)
+    abrir('/reset-password?token=viejo&nuevo=1')
+    expect(await screen.findByText(/es válido 72 horas/)).toBeInTheDocument()
+    expect(screen.getByText(/reenvíe el acceso/)).toBeInTheDocument()
+  })
+
   it('con un enlace vencido o usado avisa apenas se abre y ofrece pedir uno nuevo', async () => {
     vi.mocked(estadoEnlaceReset).mockResolvedValue(false)
     abrir('/reset-password?token=usado')

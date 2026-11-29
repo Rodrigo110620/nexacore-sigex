@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import PanelLayout from '../../components/layout/PanelLayout'
 import MobileBottomNav from '../../components/navigation/MobileBottomNav'
@@ -27,8 +28,10 @@ import { ChevronDown, Download, Lock, Search, X } from 'lucide-react'
 import ResultadoModal, { type Resultado } from '../../components/ui/ResultadoModal'
 import VistaPreviaExamen from '../../components/examenes/VistaPreviaExamen'
 import { TODOS_LOS_PERIODOS } from '../../services/periodoService'
+import { detalleCortoIntento } from '../../utils/detalleIntento'
 
 type Pestana = 'intentos' | 'expulsiones' | 'excepciones' | 'fotos' | 'modificaciones' | 'ingresos-qr' | 'ingresos-manual'| 'uso-ambientes'
+const PESTANAS_URL: Pestana[] = ['intentos', 'expulsiones', 'excepciones', 'fotos', 'modificaciones', 'ingresos-qr', 'ingresos-manual', 'uso-ambientes']
 const PESTANAS: { id: Pestana; texto: string; corto: string }[] = [
   { id: 'intentos', texto: 'Intentos incorrectos', corto: 'Intentos' },
   { id: 'expulsiones', texto: 'Expulsiones', corto: 'Expulsiones' },
@@ -76,6 +79,24 @@ function EtiquetaTipo({ intento, envolver = false }: { intento: Pick<IntentoRepo
 
 /** Lo que va debajo de la insignia: el detalle legible (sin el texto crudo «### Motivo: …»). */
 const detalleDe = (i: IntentoReporte) => (i.etiqueta !== undefined ? i.detalle : i.motivo) ?? null
+
+/** El detalle corto (primera oración) con «Ver más» para leerlo completo. */
+function DetalleIntento({ texto, className }: { texto: string; className: string }) {
+  const [completo, setCompleto] = useState(false)
+  const corto = detalleCortoIntento(texto)
+  const hayMas = corto !== texto.trim()
+  return (
+    <p className={`break-words [overflow-wrap:anywhere] ${className}`}>
+      {completo || !hayMas ? texto : corto}
+      {hayMas && (
+        <button type="button" aria-expanded={completo} onClick={() => setCompleto((v) => !v)}
+          className="ml-1 whitespace-nowrap font-semibold text-[#0439D9] hover:underline">
+          {completo ? 'Ver menos' : 'Ver más'}
+        </button>
+      )}
+    </p>
+  )
+}
 
 const quien = (i: IntentoReporte) => i.estudiante ?? `No identificado (${i.identificador})`
 const examenDe = (i: IntentoReporte) =>
@@ -157,7 +178,7 @@ function ReporteIntentos({ idExamen, examen, buscar, desde }: { idExamen: number
                     <td className="px-3 py-2.5">
                       <div className="flex flex-col items-start gap-1">
                         <EtiquetaTipo intento={i} />
-                        {detalleDe(i) && <span className="break-words text-xs text-[#45628D] [overflow-wrap:anywhere]">{detalleDe(i)}</span>}
+                        {detalleDe(i) && <DetalleIntento texto={detalleDe(i)!} className="text-xs text-[#45628D]" />}
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-[#334155]">{i.personalControl}</td>
@@ -168,32 +189,31 @@ function ReporteIntentos({ idExamen, examen, buscar, desde }: { idExamen: number
           </div>
                     <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:hidden">
             {datos.contenido.map((i) => (
-              <li key={i.idIntento} className={`relative flex flex-col min-w-0 rounded-xl border border-[#D8E3F5] bg-white p-4 shadow-sm transition-all hover:shadow-md ${nuevas.has(i.idIntento) ? CLASE_FILA_NUEVA : ''}`}>
+              <li key={i.idIntento} className={`relative flex flex-col min-w-0 rounded-xl border border-[#D8E3F5] bg-white p-3.5 shadow-sm transition-all hover:shadow-md ${nuevas.has(i.idIntento) ? CLASE_FILA_NUEVA : ''}`}>
                 
-                {/* Cabecera: Estudiante y SIS */}
-                {/* El nombre ocupa todo el ancho; el motivo (que puede ser largo) va debajo y se parte en líneas. */}
-                <div className="min-w-0 border-b border-[#EDF1F7] pb-3">
-                  <p className="break-words text-sm font-bold text-[#011140]">
-                    {i.estudiante ?? 'No identificado'}
-                    {nuevas.has(i.idIntento) && <EtiquetaNuevo />}
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded bg-[#E9F1FF] px-1.5 py-0.5 text-[11px] font-bold text-[#0439D9]">
+                {/* Cabecera compacta: nombre con su código al lado y, debajo, el tipo de intento. */}
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                    <span className="min-w-0 break-words text-sm font-bold text-[#011140]">
+                      {i.estudiante ?? 'No identificado'}
+                      {nuevas.has(i.idIntento) && <EtiquetaNuevo />}
+                    </span>
+                    <span className="shrink-0 text-[11px] font-semibold tabular-nums text-[#0439D9]">
                       {i.codigoSis ? `SIS ${i.codigoSis}` : `ID ${i.identificador}`}
                     </span>
-                    <EtiquetaTipo intento={i} envolver />
-                  </div>
+                  </p>
+                  <div className="mt-1"><EtiquetaTipo intento={i} envolver /></div>
                 </div>
 
                 {/* Detalle del error (más visible) */}
                 {detalleDe(i) && (
-                  <div className="mt-3 rounded-lg border-l-[3px] border-[#0439D9] bg-[#F4F8FF] px-3 py-2">
-                    <p className="break-words text-xs font-medium text-[#1E3A8A] [overflow-wrap:anywhere]">{detalleDe(i)}</p>
+                  <div className="mt-2 rounded-lg border-l-[3px] border-[#0439D9] bg-[#F4F8FF] px-2.5 py-1.5">
+                    <DetalleIntento texto={detalleDe(i)!} className="text-xs font-medium text-[#1E3A8A]" />
                   </div>
                 )}
 
                 {/* Datos del examen y control */}
-                <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
+                <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
                   <dt className="font-semibold text-[#627A9B]">Examen</dt>
                   <dd className="min-w-0 text-right">
                     <span className="block break-words font-bold text-[#011140]">{i.examen ?? `Examen #${i.idExamen}`}</span>
@@ -238,11 +258,13 @@ export default function ReportesPage() {
   const soloMios = !tienePermiso(auth, 'REPORTES_VER')
   const puedeExportar = tienePermiso(auth, 'REPORTES_EXPORTAR')
 
-  const [pestana, setPestana] = useState<Pestana>('intentos')
+  // Desde el inicio («Intentos de ingreso incorrectos · Hoy») llega ?pestana=intentos&periodo=hoy.
+  const [parametros] = useSearchParams()
+  const [pestana, setPestana] = useState<Pestana>(() => (PESTANAS_URL as string[]).includes(parametros.get('pestana') ?? '') ? parametros.get('pestana') as Pestana : 'intentos')
   const [examenes, setExamenes] = useState<ExamenDto[]>([])
   const [idExamen, setIdExamen] = useState<number | null>(null)
   // Resumen en vivo: total, hoy y ayer de cada tipo (también da los números de las pestañas).
-  const [periodo, setPeriodo] = useState<Periodo>('todo')
+  const [periodo, setPeriodo] = useState<Periodo>(() => PERIODOS.find(([id]) => id === parametros.get('periodo'))?.[0] ?? 'todo')
   const desde = desdePeriodo(periodo)
   const resumen = useResumenReportes(idExamen, desde, !soloMios)
   // BUG-G04: buscar por nombre o código SIS en las cuatro pestañas (los intentos, en el servidor).

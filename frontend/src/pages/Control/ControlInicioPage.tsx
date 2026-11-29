@@ -17,7 +17,7 @@ import useResumenesExamenes from '../../hooks/useResumenesExamenes'
 import type { ResumenEstudiantes } from '../../services/controlExamenService'
 import type { ExamenDto } from '../../services/examenService'
 import { obtenerInicioControl, type InicioControl } from '../../services/inicioService'
-import { addMinutes, estadoDelExamen, etiquetaAulas, fechaLocal, formatFecha, horaCorta, materiaYGrupo } from '../../utils/examenFormat'
+import { addMinutes, estadoDelExamen, etiquetaAulas, fechaLocal, formatFecha, horaCorta, materiaYGrupo, textoTipoExamen } from '../../utils/examenFormat'
 import { aperturaControl } from '../../utils/tiempoExamen'
 
 type Resumenes = Record<number, ResumenEstudiantes | 'error'>
@@ -129,7 +129,7 @@ function Banner({ nombre, ahora, deHoy, enCurso, resumenes, mios }: {
   const resumen = deHoy.length === 0
     ? 'Hoy no hay exámenes programados.'
     : `Hoy hay ${deHoy.length} ${deHoy.length === 1 ? 'examen' : 'exámenes'} · ${enCurso.length} en curso. Tus registros se guardan con tu nombre.`
-  const escanear = enCurso[0] ? `/dashboard/control/${enCurso[0].idExamen}/identificar` : '/dashboard/control'
+  const escanear = enCurso[0] ? `/dashboard/control/${enCurso[0].idExamen}/identificar?modo=qr` : '/dashboard/control'
   return (
     <section aria-label="Bienvenida" className="relative overflow-hidden rounded-[20px] bg-gradient-to-r from-[#0B2FB8] via-[#2563EB] to-[#6D28D9] p-5 text-white shadow-[0_10px_28px_-6px_rgba(37,64,217,0.45)] sm:p-7">
       <span className="pointer-events-none absolute -right-10 -top-28 h-64 w-64 rounded-full bg-white/[0.08]" aria-hidden="true" />
@@ -187,16 +187,19 @@ function Indicadores({ datos, horaActual }: { datos: InicioControl; horaActual: 
   return (
     <section aria-label="Mis indicadores de hoy" className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
       {items.map(({ titulo, valor, icono: Icono, color, fondo, serie: s, linea, pie }) => (
-        <article key={titulo} aria-label={titulo} className={`${TARJETA} flex min-w-0 flex-col gap-2 p-3.5 sm:p-4`}>
-          <span className={`inline-flex h-9 w-9 items-center justify-center rounded-[11px] bg-gradient-to-br ${fondo} ${color}`}>
-            <Icono size={18} aria-hidden="true" />
-          </span>
-          <p className="text-[26px] font-bold leading-none tabular-nums text-[#011140] sm:text-[30px]">{valor}</p>
+        <article key={titulo} aria-label={titulo} className={`${TARJETA} flex min-w-0 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4`}>
+          {/* Celular: el número y el ícono en una fila y sin la gráfica, para que las tarjetas no ocupen media pantalla. */}
+          <div className="flex items-center justify-between gap-2 sm:flex-col-reverse sm:items-start">
+            <p className="text-[24px] font-bold leading-none tabular-nums text-[#011140] sm:text-[30px]">{valor}</p>
+            <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] sm:h-9 sm:w-9 bg-gradient-to-br ${fondo} ${color}`}>
+              <Icono size={18} aria-hidden="true" />
+            </span>
+          </div>
           <div>
             <h2 className="text-xs font-semibold text-[#011140]">{titulo}</h2>
             <p className="mt-0.5 text-[11px] text-[#627A9B] sm:truncate">{pie}</p>
           </div>
-          <Sparkline valores={s} desde={linea[0]} hasta={linea[1]} etiqueta={`${titulo}: por hora`} />
+          <div className="hidden sm:block"><Sparkline valores={s} desde={linea[0]} hasta={linea[1]} etiqueta={`${titulo}: por hora`} /></div>
         </article>
       ))}
     </section>
@@ -262,11 +265,11 @@ function ExamenEnCurso({ examen, resumen, onReintentar }: { examen: ExamenDto; r
       )}
 
       <div className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:[&>*]:flex-1 sm:[&>*]:whitespace-nowrap">
-        <Link to={`${base}/identificar`} aria-label={`Escanear QR en ${examen.asignatura}`}
+        <Link to={`${base}/identificar?modo=qr`} aria-label={`Escanear QR en ${examen.asignatura}`}
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-[#0439D9] px-4 text-sm font-bold text-white hover:bg-[#0C41E1]">
           <ScanLine size={16} aria-hidden="true" /> Escanear QR
         </Link>
-        <Link to={`${base}/identificar`} aria-label={`Buscar por CI o código en ${examen.asignatura}`}
+        <Link to={`${base}/identificar?modo=codigo`} aria-label={`Buscar por CI o código en ${examen.asignatura}`}
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-[#D8E3F5] bg-white px-4 text-sm font-semibold text-[#0439D9] hover:bg-[#F1F6FF]">
           <IdCard size={16} aria-hidden="true" /> Buscar por CI o código
         </Link>
@@ -386,8 +389,12 @@ function ExamenesDeHoy({ deHoy, ahora, resumenes }: { deHoy: ExamenDto[]; ahora:
             return (
               <li key={e.idExamen} aria-label={`Examen de hoy: ${e.asignatura}`} className="py-3">
                 <Link to={`/dashboard/control/${e.idExamen}`} className="block rounded-md hover:bg-[#F8FAFF]">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="min-w-0 truncate text-sm font-semibold text-[#011140]">{materiaYGrupo(e)}</p>
+                  {/* La materia en una línea y, debajo, grupo y tipo: el tipo de examen no queda cortado con «…». */}
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 text-sm font-semibold text-[#011140]" title={materiaYGrupo(e)}>
+                      <span className="block truncate">{e.asignatura}</span>
+                      {(e.grupo || e.tipo) && <span className="block text-[11px] font-semibold text-[#0439D9]">{[e.grupo, textoTipoExamen(e.tipo)].filter(Boolean).join(' · ')}</span>}
+                    </p>
                     <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${clase}`}>{etiqueta}</span>
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-2 text-xs">

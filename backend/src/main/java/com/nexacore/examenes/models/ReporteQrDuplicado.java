@@ -24,4 +24,7 @@ public class ReporteQrDuplicado {
     @Column(name = "fecha_hora_dispositivo", nullable = false) private LocalDateTime fechaHoraDispositivo;
     @Column(name = "fecha_hora_servidor", nullable = false) private LocalDateTime fechaHoraServidor;
     @Column(name = "estado", nullable = false) private String estado = "PENDIENTE";
+    /** V68: cuándo y quién lo dio por revisado; null mientras está pendiente. */
+    @Column(name = "revisado_en") private LocalDateTime revisadoEn;
+    @Column(name = "id_usuario_revisa") private Integer idUsuarioRevisa;
 }
