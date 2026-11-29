@@ -90,8 +90,7 @@ describe('Reprogramar examen', () => {
     const motivo = screen.getByLabelText(/Motivo/)
     for (const [texto, mensaje] of [
       ['fffffffffffffff', 'misma letra repetida'],
-      ['Se repite  por corte', 'un solo espacio'],
-      ['Se repite por corte!', 'solo admite letras, números y espacios'],
+      ['Corte de luz #2 <aula>', 'caracteres no permitidos: # < >'],
       ['12345678901', 'no solo números'],
       ['corto', 'al menos 10 caracteres'],
     ]) {

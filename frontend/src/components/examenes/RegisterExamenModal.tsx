@@ -694,36 +694,36 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
                     <p className="mt-1 text-[10px] text-red-500">{errors.docente}</p>
                   )}
                 </div>
-              </div>
-              <div className="mt-3 sm:w-1/2">
-                <label htmlFor="registrar-tipo" className="mb-1 block text-xs font-medium text-[#011140]">
-                  Tipo de examen <span className="text-red-500">*</span>
-                </label>
-                <select id="registrar-tipo" value={tipo} className={fieldClass(tipoError)}
-                  aria-invalid={tipoError ? true : undefined} aria-describedby="registrar-tipo-ayuda"
-                  onChange={(e) => { setTipo(e.target.value as TipoExamen | ''); setTipoError(''); setDirty(true); if (generalError) setGeneralError('') }}>
-                  <option value="">Elige el tipo</option>
-                  {TIPOS_EXAMEN.map((t) => <option key={t.valor} value={t.valor}>{t.texto}</option>)}
-                </select>
-                <p id="registrar-tipo-ayuda" className={`mt-1 text-[10px] ${tipoError ? 'text-red-500' : 'text-[#627A9B]'}`}>
-                  {tipoError || (TIPOS_EXAMEN.find((t) => t.valor === tipo)?.ayuda ?? 'Parciales, final, segunda instancia o examen de mesa.')}
-                </p>
-              </div>
-              {grupos.length > 1 && (
-                <div className="mt-3 sm:w-1/2">
-                  <label htmlFor="registrar-grupo" className="mb-1 block text-xs font-medium text-[#011140]">
-                    Grupo <span className="text-red-500">*</span>
+                <div className="min-w-0">
+                  <label htmlFor="registrar-tipo" className="mb-1 block text-xs font-medium text-[#011140]">
+                    Tipo de examen <span className="text-red-500">*</span>
                   </label>
-                  <select id="registrar-grupo" value={idParalelo ?? ''} className={fieldClass()}
-                    onChange={(e) => { setIdParalelo(e.target.value ? Number(e.target.value) : null); setDirty(true); if (generalError) setGeneralError('') }}>
-                    <option value="">Elige el grupo</option>
-                    {grupos.map((g) => (
-                      <option key={g.idParalelo} value={g.idParalelo}>{g.nombreGrupo} · {g.inscritos} {g.inscritos === 1 ? 'inscrito' : 'inscritos'}</option>
-                    ))}
+                  <select id="registrar-tipo" value={tipo} className={fieldClass(tipoError)}
+                    aria-invalid={tipoError ? true : undefined} aria-describedby="registrar-tipo-ayuda"
+                    onChange={(e) => { setTipo(e.target.value as TipoExamen | ''); setTipoError(''); setDirty(true); if (generalError) setGeneralError('') }}>
+                    <option value="">Elige el tipo</option>
+                    {TIPOS_EXAMEN.map((t) => <option key={t.valor} value={t.valor}>{t.texto}</option>)}
                   </select>
-                  <p className="mt-1 text-[10px] text-[#627A9B]">Al asociar estudiantes se traen los inscritos de este grupo.</p>
+                  <p id="registrar-tipo-ayuda" className={`mt-1 text-[10px] ${tipoError ? 'text-red-500' : 'text-[#627A9B]'}`}>
+                    {tipoError || (TIPOS_EXAMEN.find((t) => t.valor === tipo)?.ayuda ?? 'Parciales, final, segunda instancia o examen de mesa.')}
+                  </p>
                 </div>
-              )}
+                {grupos.length > 1 && (
+                  <div className="min-w-0">
+                    <label htmlFor="registrar-grupo" className="mb-1 block text-xs font-medium text-[#011140]">
+                      Grupo <span className="text-red-500">*</span>
+                    </label>
+                    <select id="registrar-grupo" value={idParalelo ?? ''} className={fieldClass()}
+                      onChange={(e) => { setIdParalelo(e.target.value ? Number(e.target.value) : null); setDirty(true); if (generalError) setGeneralError('') }}>
+                      <option value="">Elige el grupo</option>
+                      {grupos.map((g) => (
+                        <option key={g.idParalelo} value={g.idParalelo}>{g.nombreGrupo} · {g.inscritos} {g.inscritos === 1 ? 'inscrito' : 'inscritos'}</option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-[10px] text-[#627A9B]">Al asociar estudiantes se traen los inscritos de este grupo.</p>
+                  </div>
+                )}
+              </div>
             </section>
             )}
 
