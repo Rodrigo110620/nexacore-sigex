@@ -247,24 +247,27 @@ function Indicadores({ datos }: { datos: InicioAdmin }) {
   return (
     <section aria-label="Resumen de hoy" className="grid grid-cols-2 gap-3 sm:gap-3.5 md:grid-cols-3 xl:grid-cols-5">
       {items.map(({ titulo, valor, icono: Icono, color, fondo, serie, linea, pie, alerta }, i) => (
-        <article key={titulo} aria-label={titulo} className={`${TARJETA} flex min-w-0 flex-col gap-2 p-3.5 sm:p-4 ${i === items.length - 1 ? 'max-md:col-span-2' : ''}`}>
-          <div className="flex items-center justify-between gap-2">
-            <span className={`inline-flex h-9 w-9 items-center justify-center rounded-[11px] bg-gradient-to-br ${fondo} ${color}`}>
-              <Icono size={18} aria-hidden="true" />
-            </span>
-            {alerta && (
-              <button type="button" onClick={() => setVerIncidencias(true)} aria-label="Revisar las incidencias de hoy"
-                className="inline-flex items-center gap-1 rounded-full bg-[#FFE4E6] px-2 py-0.5 text-[10px] font-bold text-[#BE123C] hover:bg-[#FECDD3]">
-                Revisar <ArrowRight size={11} aria-hidden="true" />
-              </button>
-            )}
+        <article key={titulo} aria-label={titulo} className={`${TARJETA} flex min-w-0 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4 ${i === items.length - 1 ? 'max-md:col-span-2' : ''}`}>
+          {/* Celular: el número y el ícono en una fila y sin la gráfica, para que las tarjetas no ocupen media pantalla. */}
+          <div className="flex items-center justify-between gap-2 sm:flex-col-reverse sm:items-stretch">
+            <p className="text-[24px] font-bold leading-none tabular-nums text-[#011140] sm:text-[30px]">{valor}</p>
+            <div className="flex items-center gap-2 sm:justify-between">
+              {alerta && (
+                <button type="button" onClick={() => setVerIncidencias(true)} aria-label="Revisar las incidencias de hoy"
+                  className="order-first inline-flex items-center gap-1 rounded-full bg-[#FFE4E6] px-2 py-0.5 text-[10px] font-bold text-[#BE123C] hover:bg-[#FECDD3] sm:order-last">
+                  Revisar <ArrowRight size={11} aria-hidden="true" />
+                </button>
+              )}
+              <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] sm:h-9 sm:w-9 bg-gradient-to-br ${fondo} ${color}`}>
+                <Icono size={18} aria-hidden="true" />
+              </span>
+            </div>
           </div>
-          <p className="text-[26px] font-bold leading-none tabular-nums text-[#011140] sm:text-[30px]">{valor}</p>
           <div>
             <h2 className="text-xs font-semibold text-[#011140]">{titulo}</h2>
             <p className="mt-0.5 truncate text-[11px] text-[#627A9B]">{pie}</p>
           </div>
-          <Sparkline valores={serie} desde={linea[0]} hasta={linea[1]} etiqueta={titulo === 'Por ingresar' ? 'Por ingresar: por hora de inicio' : `${titulo}: últimos 7 días`} />
+          <div className="hidden sm:block"><Sparkline valores={serie} desde={linea[0]} hasta={linea[1]} etiqueta={titulo === 'Por ingresar' ? 'Por ingresar: por hora de inicio' : `${titulo}: últimos 7 días`} /></div>
         </article>
       ))}
       {verIncidencias && <IncidenciasHoyModal onClose={() => setVerIncidencias(false)} />}

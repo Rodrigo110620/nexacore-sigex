@@ -66,3 +66,21 @@ describe('Foto de perfil (opcional)', () => {
     expect(screen.getByRole('button', { name: 'Cambiar foto de perfil' })).toBeInTheDocument()
   })
 })
+
+describe('Lo que puedes hacer: ver todo / ver menos', () => {
+  const permisos = ['Usuarios', 'Estudiantes', 'Exámenes', 'Control', 'Reportes', 'Configuración'].map((modulo, i) => (
+    { codigo: `P${i}`, modulo, descripcion: `Acción de ${modulo}` }))
+  it('muestra 4 módulos y despliega el resto', () => {
+    render(<MemoryRouter><PerfilDelRol datos={{ permisos, docente: null, examenesAsignados: null, fotoUrl: null }} esAdmin /></MemoryRouter>)
+    const region = screen.getByRole('region', { name: 'Lo que puedes hacer' })
+    expect(within(region).queryByText('Acción de Reportes')).not.toBeInTheDocument()
+    fireEvent.click(within(region).getByRole('button', { name: 'Ver todo (2 más)' }))
+    expect(within(region).getByText('Acción de Configuración')).toBeInTheDocument()
+    fireEvent.click(within(region).getByRole('button', { name: 'Ver menos' }))
+    expect(within(region).queryByText('Acción de Reportes')).not.toBeInTheDocument()
+  })
+  it('con pocos módulos no hay botón', () => {
+    render(<MemoryRouter><PerfilDelRol datos={{ permisos: permisos.slice(0, 2), docente: null, examenesAsignados: null, fotoUrl: null }} esAdmin={false} /></MemoryRouter>)
+    expect(screen.queryByRole('button', { name: /Ver todo/ })).not.toBeInTheDocument()
+  })
+})

@@ -10,7 +10,7 @@ import { getUserAvatarPalette } from '../../components/users/userAvatar.utils'
 import { useAuth } from '../../context/AuthContext'
 import { listarExamenes, type ExamenDto } from '../../services/examenService'
 import { listarPeriodos, type PeriodoDto } from '../../services/periodoService'
-import { addMinutes, fechaLocal, formatFecha, horaCorta, initialsOfName, materiaYGrupo, textoTipoExamen } from '../../utils/examenFormat'
+import { addMinutes, fechaLocal, formatFecha, horaCorta, initialsOfName, textoTipoExamen } from '../../utils/examenFormat'
 import useEnVivo from '../../hooks/useEnVivo'
 import EstadoExamenBadge from '../../components/examenes/EstadoExamenBadge'
 import { ordenarPorFase, tiempoExamen } from '../../utils/tiempoExamen'
@@ -376,9 +376,13 @@ export default function ExamenesPage() {
                     <li key={`${e.idExamen}-${e.idParalelo}`}>
                       <button type="button" onClick={() => navigate(`/dashboard/examenes/${e.idExamen}/${e.idParalelo}`)}
                         className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#D1FAE5] bg-white px-3 py-2 text-left hover:border-[#22C55E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]/40">
+                        {/* La materia arriba; grupo, tipo, horario y aula debajo (se acomodan en dos líneas si no entran). */}
                         <span className="min-w-0">
-                          <span className="block truncate text-sm font-bold text-[#011140]">{materiaYGrupo(e)}</span>
-                          <span className="block truncate text-[11px] text-[#627A9B]">{horaCorta(e.horaInicio)} – {addMinutes(e.horaInicio, e.duracionMinutos)} · {e.ambienteNombre}</span>
+                          <span className="block truncate text-sm font-bold text-[#011140]">{e.asignatura}</span>
+                          <span className="block text-[11px] text-[#627A9B]">
+                            {[e.grupo, textoTipoExamen(e.tipo)].filter(Boolean).join(' · ')}{(e.grupo || e.tipo) && ' · '}
+                            <span className="whitespace-nowrap">{horaCorta(e.horaInicio)} – {addMinutes(e.horaInicio, e.duracionMinutos)} · {e.ambienteNombre}</span>
+                          </span>
                         </span>
                         <Cuenta examen={e} />
                       </button>
@@ -428,13 +432,14 @@ export default function ExamenesPage() {
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <p className="truncate text-sm font-bold text-[#011140]">{e.asignatura}</p>
-                              <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-[#627A9B]">
-                                <GrupoBadge grupo={e.grupo} /> Cód: {e.sigla || '—'}{textoTipoExamen(e.tipo) && <> · <span className="font-semibold text-[#0439D9]">{textoTipoExamen(e.tipo)}</span></>}
+                              {/* Se acomoda en dos líneas si no entra: el tipo de examen nunca queda cortado. */}
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#627A9B]">
+                                <GrupoBadge grupo={e.grupo} /> <span className="whitespace-nowrap">Cód: {e.sigla || '—'}</span>
+                                {textoTipoExamen(e.tipo) && <span className="whitespace-nowrap">· <span className="font-semibold text-[#0439D9]">{textoTipoExamen(e.tipo)}</span></span>}
                               </p>
                             </div>
-                            <div className="flex shrink-0 flex-col items-end gap-1">
+                            <div className="shrink-0">
                               <EstadoExamenBadge examen={e} />
-                              <Cuenta examen={e} />
                             </div>
                           </div>
                           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-600">
@@ -451,11 +456,12 @@ export default function ExamenesPage() {
                               {e.ambienteNombre}
                             </span>
                           </p>
-                          <div className="mt-1 flex items-center justify-end gap-2">
+                          <div className="mt-1 flex items-center justify-between gap-2">
+                            <Cuenta examen={e} />
                             <button
                               type="button"
                               onClick={() => navigate(`/dashboard/examenes/${e.idExamen}/${e.idParalelo}`)}
-                              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-[#3D70C9] hover:bg-[#F1F6FF]"
+                              className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-[#3D70C9] hover:bg-[#F1F6FF]"
                             >
                               <Eye size={13} aria-hidden="true" />
                               Ver detalle

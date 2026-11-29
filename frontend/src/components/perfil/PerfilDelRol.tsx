@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, CalendarDays, Clock3, GraduationCap, KeyRound, MapPin, ShieldCheck } from 'lucide-react'
+import { BookOpen, CalendarDays, ChevronDown, Clock3, GraduationCap, KeyRound, MapPin, ShieldCheck } from 'lucide-react'
 import type { PerfilDelRol as Datos } from '../../services/profileService'
 import { addMinutes, formatFecha, horaCorta } from '../../utils/examenFormat'
+
+/** «Lo que puedes hacer»: estos módulos se ven de entrada; el resto, con «Ver todo». */
+const MODULOS_VISIBLES = 4
 
 const CATEGORIA: Record<string, string> = { INTERINO: 'Interino', TITULAR: 'Titular', INVITADO: 'Invitado', AUXILIAR: 'Auxiliar' }
 
@@ -39,6 +42,8 @@ export default function PerfilDelRol({ datos, esAdmin }: { datos: Datos; esAdmin
     (acc[p.modulo] ??= []).push(p.descripcion)
     return acc
   }, {})
+  const modulos = Object.entries(porModulo)
+  const [verTodos, setVerTodos] = useState(false)
 
   return (
     <>
@@ -94,7 +99,7 @@ export default function PerfilDelRol({ datos, esAdmin }: { datos: Datos; esAdmin
       <Tarjeta icono={esAdmin ? <ShieldCheck size={18} aria-hidden="true" /> : <KeyRound size={18} aria-hidden="true" />}
         titulo="Lo que puedes hacer" detalle={esAdmin ? 'Como administrador tienes acceso total al sistema.' : 'Según los permisos de tu rol.'}>
         <div className="grid gap-3 sm:grid-cols-2">
-          {Object.entries(porModulo).map(([modulo, acciones]) => (
+          {modulos.slice(0, verTodos ? modulos.length : MODULOS_VISIBLES).map(([modulo, acciones]) => (
             <div key={modulo} className="rounded-lg border border-[#E2E8F0] px-3 py-2.5">
               <h3 className="text-xs font-bold uppercase tracking-wide text-[#0439D9]">{modulo}</h3>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-[#011140]">
@@ -103,6 +108,13 @@ export default function PerfilDelRol({ datos, esAdmin }: { datos: Datos; esAdmin
             </div>
           ))}
         </div>
+        {modulos.length > MODULOS_VISIBLES && (
+          <button type="button" aria-expanded={verTodos} onClick={() => setVerTodos((v) => !v)}
+            className="mt-3 inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-[#0439D9] hover:bg-[#F1F6FF]">
+            {verTodos ? 'Ver menos' : `Ver todo (${modulos.length - MODULOS_VISIBLES} más)`}
+            <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${verTodos ? 'rotate-180' : ''}`} />
+          </button>
+        )}
       </Tarjeta>
     </>
   )
