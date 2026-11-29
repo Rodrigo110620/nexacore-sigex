@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type CSSProperties } from 'react'
 import { curvaSuave, maximoEje } from '../../utils/graficas'
 
 /** Arco de un anillo, en grados desde arriba y en sentido horario. */
@@ -17,10 +17,14 @@ export interface ParteAnillo {
   hasta: string
 }
 
-/** Anillo con puntas redondeadas y un degradado por parte; el contenido va al centro. */
-export function Anillo({ partes, tam, grosor, pista = '#EEF2F7', pistaOpacidad = 1, children, etiqueta }: {
+/**
+ * Anillo con puntas redondeadas y un degradado por parte; el contenido va al centro.
+ * {@code tamCelular}: tamaño en pantallas chicas (bajo md); el dibujo se escala, no cambia.
+ */
+export function Anillo({ partes, tam, tamCelular, grosor, pista = '#EEF2F7', pistaOpacidad = 1, children, etiqueta }: {
   partes: ParteAnillo[]
   tam: number
+  tamCelular?: number
   grosor: number
   pista?: string
   pistaOpacidad?: number
@@ -35,8 +39,9 @@ export function Anillo({ partes, tam, grosor, pista = '#EEF2F7', pistaOpacidad =
   const hueco = partes.filter((p) => p.valor > 0).length > 1 ? 6 : 0
   let inicio = 0
   return (
-    <div className="relative shrink-0" style={{ width: tam, height: tam }}>
-      <svg width={tam} height={tam} viewBox={`0 0 ${tam} ${tam}`} role="img" aria-label={etiqueta}>
+    <div className={`relative shrink-0 ${tamCelular ? 'h-[var(--anillo-cel)] w-[var(--anillo-cel)] md:h-[var(--anillo)] md:w-[var(--anillo)]' : ''}`}
+      style={tamCelular ? { '--anillo': `${tam}px`, '--anillo-cel': `${tamCelular}px` } as CSSProperties : { width: tam, height: tam }}>
+      <svg width={tamCelular ? '100%' : tam} height={tamCelular ? '100%' : tam} viewBox={`0 0 ${tam} ${tam}`} role="img" aria-label={etiqueta}>
         <defs>
           {partes.map((p, i) => (
             <linearGradient key={i} id={`${id}-${i}`} x1="0" y1="0" x2="1" y2="1">

@@ -9,11 +9,13 @@ const roleStyles: Record<UserRole, string> = {
 
 interface RoleBadgeProps {
   role: UserRole
+  /** Más chica, para las tarjetas del celular. */
+  compacto?: boolean
 }
 
-export default function RoleBadge({ role }: RoleBadgeProps) {
+export default function RoleBadge({ role, compacto = false }: RoleBadgeProps) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${roleStyles[role]}`}>
+    <span className={`inline-flex items-center rounded-full font-semibold ${compacto ? 'px-2 py-0.5 text-[10px] tracking-wide' : 'px-2.5 py-1 text-xs'} ${roleStyles[role]}`}>
       {role === 'SIN_ROL' ? 'SIN ROL' : role}
     </span>
   )

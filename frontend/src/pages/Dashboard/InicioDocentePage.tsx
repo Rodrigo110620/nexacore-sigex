@@ -1,4 +1,5 @@
 import AlertaSinPersonalControl from '../../components/inicio/AlertaSinPersonalControl'
+import AlertaExamenesSinTipo from '../../components/inicio/AlertaExamenesSinTipo'
 import { useEffect, useState } from 'react'
 import { BookOpen, Info, LoaderCircle } from 'lucide-react'
 import PanelLayout from '../../components/layout/PanelLayout'
@@ -101,6 +102,7 @@ export default function InicioDocentePage() {
                 ingresados={totalHoy.ingresados} habilitados={totalHoy.habilitados} puedeProgramar={puedeProgramar} />
 
               {puedeProgramar && <AlertaSinPersonalControl />}
+              {puedeProgramar && <AlertaExamenesSinTipo examenes={examenes} ahora={ahora} offset={offset} />}
 
               {panelDocente && (
                 <IndicadoresDocente datos={panelDocente} examenesHoy={examenesHoy.length} enCurso={enCurso}

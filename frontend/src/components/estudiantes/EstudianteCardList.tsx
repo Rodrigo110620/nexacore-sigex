@@ -62,19 +62,20 @@ export default function EstudianteCardList({
                 </span>
               </div>
               
-              <p className="mt-1 truncate text-[11px] text-[#627A9B]">
-                Cód: {e.codigoSis} · DNI: {e.ci || '—'}
-              </p>
-              <div className="mt-1.5"><EstadoCuentaBadge tieneCuenta={e.tieneCuenta} compacto /></div>
+              {/* Código, documento y estado de la cuenta en una línea; si no entran, el estado baja. */}
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <p className="truncate text-[11px] text-[#627A9B]">Cód: {e.codigoSis} · DNI: {e.ci || '—'}</p>
+                <EstadoCuentaBadge tieneCuenta={e.tieneCuenta} compacto />
+              </div>
             </div>
           </div>
 
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#EDF1F7] pt-2">
+          {/* Abajo, a la altura del texto (sin línea divisoria): sus materias con el docente o su carrera, y «Ver». */}
+          <div className="mt-2 flex items-start justify-between gap-3 sm:pl-[52px]">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-[#011140]">
-                {(!ocultarMaterias && e.materiasDocente != null) ? 'Materias con este docente' : formatCarreras(e.carreras)}
-              </p>
-              {(!ocultarMaterias && e.materiasDocente != null) && <MateriasDocente materias={e.materiasDocente!} compacto />}
+              {(!ocultarMaterias && e.materiasDocente != null)
+                ? <MateriasDocente materias={e.materiasDocente!} compacto />
+                : <p className="truncate text-xs font-semibold text-[#011140]">{formatCarreras(e.carreras)}</p>}
               {(ocultarMaterias || e.materiasDocente == null) && e.carreras?.[0]?.nombreFacultad && (
                 <p className="truncate text-[11px] text-[#627A9B]">
                   {formatFacultad(e.carreras)}

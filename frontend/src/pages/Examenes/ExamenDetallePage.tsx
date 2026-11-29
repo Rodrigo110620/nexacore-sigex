@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -159,6 +159,16 @@ export default function ExamenDetallePage() {
   const finalizado = faseExamen === 'finalizado'
   const puedeReprogramar = finalizado && gestionaExamenes
   const puedeEditar = gestionaExamenes
+  // ?editar=1 (desde el aviso «exámenes sin tipo» del inicio) abre «Editar examen» una vez cargado, si se puede editar.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const pideEditar = searchParams.get('editar') === '1'
+  useEffect(() => {
+    if (!pideEditar || !examen || !faseExamen) return
+    queueMicrotask(() => {
+      if (puedeEditar && !finalizado && !cancelado) setEditOpen(true)
+      setSearchParams((p) => { p.delete('editar'); return p }, { replace: true })
+    })
+  }, [pideEditar, examen, faseExamen, puedeEditar, finalizado, cancelado, setSearchParams])
   const puedeExportarActa = tienePermiso(auth, 'REPORTES_EXPORTAR')
   const [resultadoActa, setResultadoActa] = useState<Resultado | null>(null)
   const iniciado = examen ? ['en_curso', 'finalizado'].includes(examen.estado?.toLowerCase() ?? '') : false

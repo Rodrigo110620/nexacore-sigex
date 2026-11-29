@@ -10,8 +10,9 @@ describe('Detalle de denegación', () => {
     expect(validar('a'.repeat(101))).toContain('100 caracteres')
     expect(validar('CI viejo')).toContain('10 caracteres')
   })
-  it('rechaza signos y espacios repetidos', () => {
-    expect(validar('Documento inválido!')).toContain('solo permite letras')
-    expect(validar('Documento  inválido')).toContain('un espacio')
+  it('admite signos de puntuación y espacios de más; rechaza símbolos raros', () => {
+    expect(validar('Documento inválido: CI vencido, sin foto.')).toBeNull()
+    expect(validar('Documento  inválido')).toBeNull()
+    expect(validar('Documento inválido #2')).toContain('caracteres no permitidos: #')
   })
 })

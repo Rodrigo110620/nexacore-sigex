@@ -527,8 +527,8 @@ public class ControlIngresoService {
         String detalle = ValidacionTextoLibre.validarOpcional(
                 request.detalleDenegacion(), "El detalle adicional", 10, DETALLE_DENEGACION_MAX);
         if (detalle != null) {
-            if (!detalle.matches("[\\p{L}\\p{N} ]+") || detalle.contains("  "))
-                throw new ControlIngresoException(HttpStatus.BAD_REQUEST, "El detalle adicional solo permite letras, números y un espacio entre palabras");
+            // Admite los signos de ValidacionTextoLibre (. , : ; - ( ) ¿ ? ¡ !); los espacios de más se corrigen solos.
+            detalle = detalle.replaceAll("\\s+", " ");
             validarTextoLibre(detalle);
             detalle = detalle.toLowerCase(java.util.Locale.forLanguageTag("es"));
             var primera = java.util.regex.Pattern.compile("\\p{L}").matcher(detalle);

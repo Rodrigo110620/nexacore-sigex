@@ -4,12 +4,15 @@ interface StatusBadgeProps {
   status: UserStatus
   /** Bloqueo temporal por intentos fallidos: se muestra aunque la cuenta siga activa. */
   bloqueado?: boolean
+  /** Más chica, para las tarjetas del celular. */
+  compacto?: boolean
 }
 
-export default function StatusBadge({ status, bloqueado = false }: StatusBadgeProps) {
+export default function StatusBadge({ status, bloqueado = false, compacto = false }: StatusBadgeProps) {
+  const tam = compacto ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
   if (bloqueado) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-2.5 py-1 text-xs font-semibold text-[#92400E]">
+      <span className={`inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] ${tam} font-semibold text-[#92400E]`}>
         <span aria-hidden="true" className="inline-flex h-2 w-2 shrink-0 rounded-full bg-[#D97706]" />
         Bloqueado
       </span>
@@ -20,7 +23,7 @@ export default function StatusBadge({ status, bloqueado = false }: StatusBadgePr
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+      className={`inline-flex items-center gap-1.5 rounded-full ${tam} font-semibold ${
         isActive ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#FDECEC] text-[#B91C1C]'
       }`}
     >
