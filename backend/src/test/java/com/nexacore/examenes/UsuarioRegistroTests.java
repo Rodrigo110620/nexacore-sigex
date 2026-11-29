@@ -143,4 +143,14 @@ class UsuarioRegistroTests {
                 "nuevo.control@est.umss.edu", "ADMIN", true, false, null)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @org.junit.jupiter.api.Test
+    void elCorreoSugeridoEsNombreApellidoSinTildesYSeNumeraSiYaExiste() {
+        assertThat(usuarioService.correoSugerido("José María", "Ñuflo Vargas")).isEqualTo("jose.nuflo@umss.edu");
+        assertThat(usuarioService.correoSugerido("   ", "Rojas")).isEmpty();
+        usuarioService.registrar(request("ana.perez@umss.edu", "4445556"));
+        assertThat(usuarioService.correoSugerido("Ana", "Pérez Quispe")).isEqualTo("ana.perez2@umss.edu");
+        usuarioService.registrar(request("ana.perez2@umss.edu", "4445557"));
+        assertThat(usuarioService.correoSugerido("ANA", "perez")).isEqualTo("ana.perez3@umss.edu");
+    }
 }

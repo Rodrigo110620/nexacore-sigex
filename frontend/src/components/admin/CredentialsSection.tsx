@@ -10,6 +10,8 @@ interface CredentialsSectionProps {
   showPasswordNotice?: boolean;
   /** Registro por pasos: solo el correo (el rol y el estado van en otros pasos). */
   soloCorreo?: boolean;
+  /** Registro: el correo se sugiere a partir del nombre (nombre.apellido@umss.edu) y se puede cambiar. */
+  correoSugerido?: boolean;
 }
 
 export default function CredentialsSection({
@@ -19,6 +21,7 @@ export default function CredentialsSection({
   onFieldError,
   showPasswordNotice = true,
   soloCorreo = false,
+  correoSugerido = false,
 }: CredentialsSectionProps) {
   const handleBlurWithError = (field: keyof RegisterUserFormState) => {
     const error = onBlur(field);
@@ -76,6 +79,7 @@ export default function CredentialsSection({
           )}
         </div>
 
+        {correoSugerido && <p className="text-[11px] text-[#45628D]">Se completa solo con el nombre y los apellidos (nombre.apellido@umss.edu); puedes cambiarlo.</p>}
         <p className="hidden text-gray-600 text-xs sm:block">
           Personal: @umss.edu o @umss.edu.bo (@est.umss.edu es solo para estudiantes) · Máximo {FIELD_LIMITS.email.max} caracteres
         </p>

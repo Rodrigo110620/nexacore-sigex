@@ -46,6 +46,9 @@ class ImportacionUsuariosServiceTests {
     @BeforeEach
     void setUp() {
         service = new ImportacionUsuariosService(usuarioService, validator);
+        // El correo lo genera UsuarioService (nombre.apellido@umss.edu); aquí, sin mirar si ya existe.
+        lenient().when(usuarioService.correoSugerido(any(), any()))
+            .thenAnswer(inv -> UsuarioService.correoBase(inv.getArgument(0), inv.getArgument(1)));
     }
 
     private static MockMultipartFile csv(String contenido) {
@@ -53,12 +56,20 @@ class ImportacionUsuariosServiceTests {
             contenido.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static final String ENCABEZADO = "nombre,apellidos,ci,email,rol\n";
+    private static final String ENCABEZADO = "nombre,apellidos,ci,rol\n";
 
     @Test
-    void importaCsvDeExcelConBomYPuntoYComa() {
+    void sinColumnaDeCorreoGeneraNombreApellidoArrobaUmss() {
+        var result = service.importar(csv(ENCABEZADO + "José María,Ñuflo Vargas,7489211,CONTROL\n"));
+
+        assertEquals(1, result.insertados());
+        verify(usuarioService).registrar(argThat((RegisterUserRequest r) -> r.email().equals("jose.nuflo@umss.edu")));
+    }
+
+    @Test
+    void importaCsvDeExcelConBomYPuntoYComaEIgnoraElCorreoDeUnArchivoViejo() {
         var result = service.importar(csv("﻿nombre;apellidos;ci;email;rol;estado\n"
-            + "María;González Flores;7489210;Maria.Gonzalez@umss.edu;docente;inactivo\n"));
+            + "María;González Flores;7489210;otro.correo@gmail.com;docente;inactivo\n"));
 
         assertEquals(1, result.insertados());
         assertEquals(0, result.ignorados());
@@ -79,33 +90,32 @@ class ImportacionUsuariosServiceTests {
     @Test
     void reportaFilasInvalidasSinGuardarlasYSigueConLasDemas() {
         var result = service.importar(csv(ENCABEZADO
-            + "Ana;Rojas;123;ana@gmail.com;ADMIN\n".replace(';', ',')
-            + "Luis,Pérez Soto,7654321,luis.perez@umss.edu,CONTROL\n"));
+            + "Ana;Rojas;123;ADMIN\n".replace(';', ',')
+            + "Luis,Pérez Soto,7654321,CONTROL\n"));
 
         assertEquals(1, result.insertados());
         assertEquals(1, result.ignorados());
         assertTrue(result.errores().get(0).startsWith("Fila 2: "));
         assertTrue(result.errores().get(0).contains("CI/DNI"));
-        assertTrue(result.errores().get(0).contains("correos institucionales"));
         verify(usuarioService, times(1)).registrar(any());
     }
 
     @Test
-    void detectaCorreoYCiRepetidosEnElArchivo() {
+    void detectaCiRepetidoEnElArchivoYDosHomonimosSeImportan() {
         var result = service.importar(csv(ENCABEZADO
-            + "Ana,Rojas Vidal,6512340,ana.rojas@umss.edu,ADMIN\n"
-            + "Ana,Rojas Paz,7777777,ANA.ROJAS@umss.edu,ADMIN\n"
-            + "Leo,Mena Cruz,6512340,leo.mena@est.umss.edu,ADMIN\n"));
+            + "Ana,Rojas Vidal,6512340,ADMIN\n"
+            + "Ana,Rojas Paz,7777777,ADMIN\n"
+            + "Leo,Mena Cruz,6512340,ADMIN\n"));
 
-        assertEquals(1, result.insertados());
-        assertEquals(2, result.ignorados());
-        assertTrue(result.errores().get(0).contains("correo ana.rojas@umss.edu está repetido"));
-        assertTrue(result.errores().get(1).contains("CI 6512340 está repetido"));
+        // Dos «Ana Rojas» son personas distintas (el correo del segundo será ana.rojas2, lo resuelve UsuarioService).
+        assertEquals(2, result.insertados());
+        assertEquals(1, result.ignorados());
+        assertTrue(result.errores().get(0).contains("CI 6512340 está repetido"));
     }
 
     @Test
     void informaEstadoInvalidoEmailYaRegistradoYRolInexistente() {
-        when(usuarioService.registrar(argThat(r -> r != null && r.email().startsWith("dup"))))
+        when(usuarioService.registrar(argThat(r -> r != null && r.email().startsWith("dina"))))
             .thenThrow(new EmailDuplicadoException("dup.user@est.umss.edu"));
         when(usuarioService.registrar(argThat(r -> r != null && r.rol().equals("JEFE"))))
             .thenThrow(new RolInvalidoException("JEFE"));
