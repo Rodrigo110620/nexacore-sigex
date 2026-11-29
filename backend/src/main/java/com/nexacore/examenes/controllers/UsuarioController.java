@@ -124,6 +124,21 @@ public class UsuarioController {
      *
      * @return 200 OK con la lista de roles: ADMIN, DOCENTE, CONTROL
      */
+    @Operation(summary = "Reenviar acceso", description = "Envía al usuario un enlace nuevo (72 h, un solo uso) para crear su contraseña; los anteriores dejan de servir.")
+    @PreAuthorize("@permisos.tiene(authentication, 'USUARIOS_GESTIONAR')")
+    @PostMapping("/{id}/reenviar-acceso")
+    public java.util.Map<String, String> reenviarAcceso(@PathVariable Integer id) {
+        return java.util.Map.of("mensaje", usuarioService.reenviarAcceso(id));
+    }
+
+    @Operation(summary = "Correo sugerido", description = "nombre.apellido@umss.edu libre (con 2, 3… si ya existe), a partir del nombre y los apellidos.")
+    @PreAuthorize("@permisos.tiene(authentication, 'USUARIOS_GESTIONAR')")
+    @GetMapping("/correo-sugerido")
+    public java.util.Map<String, String> correoSugerido(@org.springframework.web.bind.annotation.RequestParam String nombre,
+                                                        @org.springframework.web.bind.annotation.RequestParam String apellidos) {
+        return java.util.Map.of("email", usuarioService.correoSugerido(nombre, apellidos));
+    }
+
     @Operation(summary = "Listar roles", description = "Devuelve los roles disponibles para asignar al registrar un usuario.")
     @PreAuthorize("@permisos.tiene(authentication, 'USUARIOS_GESTIONAR')")
     @GetMapping("/roles")
@@ -178,7 +193,7 @@ public class UsuarioController {
     @Operation(summary = "Importar usuarios masivamente",
             description = "Registra usuarios desde un CSV (separado por ',' o ';') con las columnas "
                     + "nombre, apellidos, ci, email, rol y, opcional, estado (activo/inactivo). "
-                    + "Cada usuario recibe su contraseña temporal por correo. Solo ADMIN.")
+                    + "Cada usuario recibe por correo un enlace para crear su contraseña. Solo ADMIN.")
     @PreAuthorize("@permisos.tiene(authentication, 'USUARIOS_GESTIONAR')")
     @PostMapping(value = "/importar", consumes = "multipart/form-data")
     public ResponseEntity<ImportarUsuariosResponse> importar(@RequestParam("file") MultipartFile file) {

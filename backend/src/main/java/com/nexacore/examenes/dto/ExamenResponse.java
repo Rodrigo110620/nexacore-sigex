@@ -26,5 +26,7 @@ public record ExamenResponse(
         /** ALFABETICO o LLEGADA. */
         String modoReparto,
         /** Nombre del grupo (G1, G2…) del examen. */
-        String grupo
+        String grupo,
+        /** TipoExamen (PRIMER_PARCIAL…); null en exámenes registrados antes de V69. */
+        String tipo
 ) {}

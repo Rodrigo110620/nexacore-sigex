@@ -41,4 +41,21 @@ describe('Exámenes: columna y filtro de grupo', () => {
     expect(within(tabla).getAllByRole('row').filter((f) => within(f).queryAllByRole('cell').length > 0)).toHaveLength(1)
     expect(within(tabla).getByText('G2')).toBeInTheDocument()
   })
+
+  it('muestra el tipo de examen (parcial, final…) y se puede buscar por él', async () => {
+    vi.mocked(listarExamenes).mockResolvedValue([
+      { ...base, tipo: 'PRIMER_PARCIAL' },
+      { ...base, idExamen: 2, fecha: '2099-12-10', tipo: 'TERCER_PARCIAL' },
+      { ...base, idExamen: 3, fecha: '2099-12-20', tipo: 'FINAL' },
+    ])
+    render(<MemoryRouter><ExamenesPage /></MemoryRouter>)
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByText('Primer parcial')).toBeInTheDocument()
+    expect(within(tabla).getByText('Tercer parcial')).toBeInTheDocument()
+    expect(within(tabla).getByText('Examen final')).toBeInTheDocument()
+
+    fireEvent.change(screen.getAllByLabelText('Buscar exámenes')[0], { target: { value: 'parcial' } })
+    expect(within(tabla).queryByText('Examen final')).not.toBeInTheDocument()
+    expect(within(tabla).getByText('Tercer parcial')).toBeInTheDocument()
+  })
 })

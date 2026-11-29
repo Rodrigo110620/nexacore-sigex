@@ -25,7 +25,7 @@ class RegistroExamenPermisoTests {
 
     private static final String EXAMEN = """
         {"asignatura":"Base de Datos I","docente":"Juan Pérez","fecha":"2026-12-01","horaInicio":"09:00",
-         "duracionMinutos":90,"idAmbiente":1,"idMateria":1}
+         "duracionMinutos":90,"idAmbiente":1,"idMateria":1,"tipo":"PRIMER_PARCIAL"}
         """;
 
     @Autowired MockMvc mockMvc;
@@ -52,6 +52,14 @@ class RegistroExamenPermisoTests {
         mockMvc.perform(post("/examenes").contentType("application/json").content(EXAMEN))
             .andExpect(status().isCreated());
         verify(examenService).crear(any());
+    }
+
+    @Test
+    @WithMockUser(roles = "DOCENTE")
+    void sinTipoDeExamenNoSeRegistra() throws Exception {
+        mockMvc.perform(post("/examenes").contentType("application/json").content(EXAMEN.replace(",\"tipo\":\"PRIMER_PARCIAL\"", "")))
+            .andExpect(status().isBadRequest());
+        verify(examenService, never()).crear(any());
     }
 
     // Cancelar: el ADMIN cualquiera; el DOCENTE solo los suyos (un examen ajeno o de un usuario desconocido, no);
