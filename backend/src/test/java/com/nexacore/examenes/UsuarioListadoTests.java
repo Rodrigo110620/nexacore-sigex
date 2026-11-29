@@ -125,6 +125,7 @@ class UsuarioListadoTests {
         transaction.executeWithoutResult(estado -> {
             // Bloquear/desbloquear y editar quedan auditados: su registro apunta al usuario.
             entityManager.createQuery("DELETE FROM AuditoriaOperacion").executeUpdate();
+            entityManager.createQuery("DELETE FROM PasswordResetToken").executeUpdate();
             entityManager.createQuery("DELETE FROM UsuarioRol").executeUpdate();
             entityManager.createQuery("DELETE FROM Usuario").executeUpdate();
             entityManager.createQuery("DELETE FROM Rol").executeUpdate();
@@ -567,6 +568,13 @@ class UsuarioListadoTests {
                         .content("{\"nombre\":\"Ana\",\"apellidos\":\"Rojas\",\"ci\":\"6512340\","
                                 + "\"email\":\"ana.nueva@est.umss.edu\",\"rol\":\"ADMIN\",\"activo\":true}"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(roles = "DOCENTE")
+    @DisplayName("Reenviar el acceso es solo para quien gestiona usuarios")
+    void reenviarAccesoSoloAdmin() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/usuarios/1/reenviar-acceso")).andExpect(status().isForbidden());
     }
 
     @Test

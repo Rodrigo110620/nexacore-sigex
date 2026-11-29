@@ -51,7 +51,7 @@ class HistorialOperacionesTests {
 
     @BeforeEach
     void prepararAdminRealParaAuditoria() {
-        when(emailService.enviarPasswordTemporal(anyString(), anyString(), anyString())).thenReturn(false);
+        when(emailService.enviarAcceso(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyLong())).thenReturn(false);
         // Hibernate copia el default nextval del esquema PostgreSQL, pero H2 no crea esa secuencia.
         jdbc.execute("CREATE SEQUENCE IF NOT EXISTS auditoria_operacion_id_auditoria_seq START WITH 1");
         if (rolRepository.findByNombre("CONTROL").isEmpty()) {

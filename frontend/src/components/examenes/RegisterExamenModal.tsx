@@ -23,7 +23,8 @@ import {
 } from '../../types/examen.types'
 import { crearAmbiente, listarAmbientes, listarAmbientesConDisponibilidad, type AmbienteDto } from '../../services/ambienteService'
 import PersonalControlRegistro from './PersonalControlRegistro'
-import { crearExamen, crucesDeEstudiantes, type CruceEstudianteDto, type ModoReparto } from '../../services/examenService'
+import { crearExamen, crucesDeEstudiantes, type CruceEstudianteDto, type ModoReparto, type TipoExamen } from '../../services/examenService'
+import { TIPOS_EXAMEN, textoTipoExamen } from '../../utils/examenFormat'
 import {
   detalleAmbiente,
   formatAmPm,
@@ -108,6 +109,9 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
   const [aulasAdicionales, setAulasAdicionales] = useState<number[]>([])
   const [listaAbierta, setListaAbierta] = useState(false)
   const [modoReparto, setModoReparto] = useState<ModoReparto>('ALFABETICO')
+  // Primer parcial, segundo, tercero, final, segunda instancia o mesa: obligatorio (V69).
+  const [tipo, setTipo] = useState<TipoExamen | ''>('')
+  const [tipoError, setTipoError] = useState('')
   const [normasGenerales, setNormasGenerales] = useState<NormaGeneral[]>([
     {
       id: 'ng-1',
@@ -294,6 +298,8 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
     setAmbienteError('')
     setAulasAdicionales([])
     setModoReparto('ALFABETICO')
+    setTipo('')
+    setTipoError('')
     setEditingGeneralId(null)
     submittingRef.current = false
     setAmbienteFilter('')
@@ -367,7 +373,9 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
       if (todos[campo]) stepErrors[campo] = todos[campo]
     }
     setErrors(stepErrors)
-    if (Object.keys(stepErrors).length > 0) {
+    const faltaTipo = step === 1 && !tipo
+    if (faltaTipo) setTipoError('Elige el tipo de examen.')
+    if (Object.keys(stepErrors).length > 0 || faltaTipo) {
       setGeneralError('Completa los campos obligatorios de este paso para continuar.')
       return
     }
@@ -411,6 +419,13 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
       if (pasoConError) setStep(pasoConError.id)
       setGeneralError('Hay datos del examen por corregir en este paso.')
       setSuccess(false)
+      return
+    }
+
+    if (!tipo) {
+      setStep(1)
+      setTipoError('Elige el tipo de examen.')
+      setGeneralError('Elige el tipo de examen (primer parcial, segundo parcial, examen final…).')
       return
     }
 
@@ -458,6 +473,7 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
         idAmbientesAdicionales: adicionalesVigentes,
         modoReparto,
         idsPersonalControl: personalControl,
+        tipo,
       })
       setSuccess(true)
       onSuccess?.()
@@ -678,6 +694,20 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
                     <p className="mt-1 text-[10px] text-red-500">{errors.docente}</p>
                   )}
                 </div>
+              </div>
+              <div className="mt-3 sm:w-1/2">
+                <label htmlFor="registrar-tipo" className="mb-1 block text-xs font-medium text-[#011140]">
+                  Tipo de examen <span className="text-red-500">*</span>
+                </label>
+                <select id="registrar-tipo" value={tipo} className={fieldClass(tipoError)}
+                  aria-invalid={tipoError ? true : undefined} aria-describedby="registrar-tipo-ayuda"
+                  onChange={(e) => { setTipo(e.target.value as TipoExamen | ''); setTipoError(''); setDirty(true); if (generalError) setGeneralError('') }}>
+                  <option value="">Elige el tipo</option>
+                  {TIPOS_EXAMEN.map((t) => <option key={t.valor} value={t.valor}>{t.texto}</option>)}
+                </select>
+                <p id="registrar-tipo-ayuda" className={`mt-1 text-[10px] ${tipoError ? 'text-red-500' : 'text-[#627A9B]'}`}>
+                  {tipoError || (TIPOS_EXAMEN.find((t) => t.valor === tipo)?.ayuda ?? 'Parciales, final, segunda instancia o examen de mesa.')}
+                </p>
               </div>
               {grupos.length > 1 && (
                 <div className="mt-3 sm:w-1/2">
@@ -999,6 +1029,7 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
               <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-2">
                 {[
                   { label: 'Asignatura', value: form.asignatura, paso: 1 as Step },
+                  { label: 'Tipo de examen', value: textoTipoExamen(tipo) ?? '', paso: 1 as Step },
                   { label: 'Docente responsable', value: docenteResponsable, paso: 1 as Step },
                   { label: 'Fecha', value: form.fecha ? formatFechaDisplay(form.fecha) : '', paso: 2 as Step },
                   {

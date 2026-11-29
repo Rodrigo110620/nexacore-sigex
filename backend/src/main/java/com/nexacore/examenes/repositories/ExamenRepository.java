@@ -64,6 +64,13 @@ public interface ExamenRepository extends JpaRepository<Examen, ExamenId> {
             """)
     List<Examen> delParaleloEnFecha(@Param("idParalelo") Integer idParalelo, @Param("fecha") LocalDate fecha);
 
+    /** Exámenes vigentes (no cancelados) del grupo, de cualquier fecha: para el orden de los tipos de examen (V69). */
+    @Query("""
+            SELECT e FROM Examen e
+            WHERE e.id.idParalelo = :idParalelo AND COALESCE(e.estado, 'programado') <> 'cancelado'
+            """)
+    List<Examen> vigentesDelParalelo(@Param("idParalelo") Integer idParalelo);
+
     /**
      * Exámenes conjuntos anteriores (de id menor): misma materia, mismo docente, otro grupo, misma fecha, hora y
      * duración, no cancelados. Comparten aulas: el de id menor llena primero (BUG-B02).

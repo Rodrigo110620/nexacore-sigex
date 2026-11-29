@@ -22,7 +22,8 @@ import {
 import { crearAmbiente, listarAmbientes, listarAmbientesConDisponibilidad, type AmbienteDto } from '../../services/ambienteService'
 import { useAuth } from '../../context/AuthContext'
 import AulasAdicionalesEditor from './AulasAdicionalesEditor'
-import { actualizarExamen, type ExamenDto, type ModoReparto } from '../../services/examenService'
+import { actualizarExamen, type ExamenDto, type ModoReparto, type TipoExamen } from '../../services/examenService'
+import { TIPOS_EXAMEN } from '../../utils/examenFormat'
 import { listarEstudiantesExamen, type EstudianteHabilitacionDto } from '../../services/habilitacionService'
 import {
   detalleAmbiente,
@@ -119,6 +120,8 @@ export default function EditExamenModal({ isOpen, examen, onClose, onSuccess }: 
   const [ambienteError, setAmbienteError] = useState('')
   const [aulasAdicionales, setAulasAdicionales] = useState<number[]>([])
   const [modoReparto, setModoReparto] = useState<ModoReparto>('ALFABETICO')
+  // '' = sin especificar (examen registrado antes de que existiera el tipo): se conserva si no se elige otro.
+  const [tipo, setTipo] = useState<TipoExamen | ''>('')
   const [normasGenerales, setNormasGenerales] = useState<NormaGeneral[]>([])
   const [normasParticulares, setNormasParticulares] = useState<NormaParticular[]>([])
   const [nuevaNormaGeneral, setNuevaNormaGeneral] = useState('')
@@ -166,6 +169,7 @@ export default function EditExamenModal({ isOpen, examen, onClose, onSuccess }: 
       setAmbienteFilter(examen.ambienteNombre ?? '')
       setAulasAdicionales((examen.aulas ?? []).filter((a) => a.orden > 0).map((a) => a.idAmbiente))
       setModoReparto(examen.modoReparto ?? 'ALFABETICO')
+      setTipo(examen.tipo ?? '')
       setNormasGenerales(
         (examen.normasGenerales ?? []).map((t, i) => ({ id: `ng-${i}`, texto: t })),
       )
@@ -381,6 +385,7 @@ export default function EditExamenModal({ isOpen, examen, onClose, onSuccess }: 
         })),
         idAmbientesAdicionales: adicionalesVigentes,
         modoReparto,
+        ...(tipo ? { tipo } : {}),
       })
       setSuccess(true)
       setDirty(false)
@@ -586,6 +591,17 @@ export default function EditExamenModal({ isOpen, examen, onClose, onSuccess }: 
                   />
                   )}
                   {errors.docente && <p className="mt-1 text-[10px] text-red-500">{errors.docente}</p>}
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="editar-tipo" className="mb-1 block text-xs font-medium text-[#011140]">
+                    Tipo de examen{examen?.tipo && <span className="text-red-500"> *</span>}
+                  </label>
+                  <select id="editar-tipo" value={tipo} className={fieldClass()}
+                    onChange={(e) => { setTipo(e.target.value as TipoExamen | ''); setDirty(true) }}>
+                    {/* Un examen con tipo no vuelve a quedar sin especificar. */}
+                    {!examen?.tipo && <option value="">Sin especificar</option>}
+                    {TIPOS_EXAMEN.map((t) => <option key={t.valor} value={t.valor}>{t.texto}</option>)}
+                  </select>
                 </div>
               </div>
             </section>

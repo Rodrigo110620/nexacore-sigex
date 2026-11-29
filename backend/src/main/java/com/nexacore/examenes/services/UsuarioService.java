@@ -88,7 +88,8 @@ public class UsuarioService {
                           EmailService emailService,
                           EstudianteRepository estudianteRepository,
                           DocenteMateriaService docenteMateriaService,
-                          AuditoriaService auditoriaService) {
+                          AuditoriaService auditoriaService,
+                          EnlaceAccesoService enlaceAccesoService) {
         this.usuarioRepository = usuarioRepository;
         this.rolRepository = rolRepository;
         this.usuarioRolRepository = usuarioRolRepository;
@@ -98,7 +99,11 @@ public class UsuarioService {
         this.estudianteRepository = estudianteRepository;
         this.docenteMateriaService = docenteMateriaService;
         this.auditoriaService = auditoriaService;
+        this.enlaceAccesoService = enlaceAccesoService;
     }
+
+    /** Enlace de un solo uso para que el personal elija su contraseña (en vez de una contraseña temporal por correo). */
+    private final EnlaceAccesoService enlaceAccesoService;
     /**
      * Registra un nuevo usuario y le asigna el rol indicado.
      *
@@ -125,13 +130,14 @@ public class UsuarioService {
             throw new CiDuplicadoException(ci);
         }
         noEsDeUnEstudiante(email, ci);
-        String passwordTemporal = generarPasswordTemporal();
+        // Contraseña aleatoria que nadie conoce: la persona elige la suya con el enlace que le llega por correo.
+        String passwordInicial = generarPasswordTemporal();
         Usuario usuario = new Usuario();
         usuario.setNombre(normalizarNombre(request.nombre()));
         usuario.setApellidos(normalizarNombre(request.apellidos()));
         usuario.setCi(ci);
         usuario.setEmail(email);
-        usuario.setPassword(passwordEncoder.encode(passwordTemporal));
+        usuario.setPassword(passwordEncoder.encode(passwordInicial));
         usuario.setEstado(Boolean.TRUE.equals(request.activo()) ? "activo" : "inactivo");
         // Flush antes del correo: si la BD rechaza algo, no se manda una clave de una cuenta inexistente.
         usuarioRepository.saveAndFlush(usuario);
@@ -148,9 +154,9 @@ public class UsuarioService {
         guardarDatosDocente(usuario.getId(), rolNombre, request.docente());
         if (conMaterias) docenteMateriaService.asignar(usuario.getId(), request.idMaterias(), request.grupos());
         String nombreCompleto = usuario.getNombre() + " " + usuario.getApellidos();
-        // La clave provisional solo se envía por correo; nunca se devuelve en la respuesta HTTP.
+        // Un enlace de un solo uso (72 h) para elegir la contraseña; nunca se devuelve en la respuesta HTTP.
         // Si el envío falla, la excepción revierte el registro.
-        boolean enviado = emailService.enviarPasswordTemporal(usuario.getEmail(), nombreCompleto, passwordTemporal);
+        boolean enviado = enviarEnlaceDeAcceso(usuario, nombreCompleto);
         auditoriaService.registrar("USUARIO_CREADO", Map.of("idUsuario", usuario.getId(), "nombre", nombreCompleto,
                 "email", usuario.getEmail(), "rol", rolNombre, "estado", usuario.getEstado()));
         avisarEnVivo(CAMBIO_USUARIO, null);
@@ -161,9 +167,33 @@ public class UsuarioService {
                 rolNombre,
                 null,
                 enviado
-                        ? "Usuario registrado. Credenciales enviadas por correo."
-                        : "Usuario registrado, pero el correo está deshabilitado: no se enviaron credenciales."
+                        ? "Usuario registrado. Le enviamos un enlace para crear su contraseña (vence en 72 horas)."
+                        : "Usuario registrado, pero el correo está deshabilitado: no se envió el enlace de acceso."
         );
+    }
+
+    private boolean enviarEnlaceDeAcceso(Usuario usuario, String nombreCompleto) {
+        String enlace = enlaceAccesoService.crear(usuario, EnlaceAccesoService.VIGENCIA_ACCESO);
+        return emailService.enviarAcceso(usuario.getEmail(), nombreCompleto, enlace, EnlaceAccesoService.VIGENCIA_ACCESO.toHours());
+    }
+
+    /**
+     * «Reenviar acceso»: un enlace nuevo para elegir la contraseña (los anteriores dejan de servir). Para quien no
+     * recibió el correo, se le venció el enlace o se corrigió su correo. Solo cuentas activas del personal.
+     */
+    @Transactional
+    public String reenviarAcceso(Integer id) {
+        Usuario usuario = buscarUsuarioDelPersonal(id);
+        if (!"activo".equalsIgnoreCase(usuario.getEstado())) {
+            throw new IllegalArgumentException("La cuenta está inactiva: actívala antes de reenviar el acceso.");
+        }
+        String nombreCompleto = usuario.getNombre() + " " + usuario.getApellidos();
+        boolean enviado = enviarEnlaceDeAcceso(usuario, nombreCompleto);
+        auditoriaService.registrar("ACCESO_REENVIADO", Map.of("idUsuario", usuario.getId(), "nombre", nombreCompleto,
+                "email", usuario.getEmail()));
+        return enviado
+                ? "Le enviamos a " + usuario.getEmail() + " un enlace nuevo para crear su contraseña (vence en 72 horas)."
+                : "El correo está deshabilitado: no se envió el enlace de acceso.";
     }
     /**
      * El CI y el correo de un estudiante son suyos: si una cuenta del personal los usara, el estudiante ya no podría

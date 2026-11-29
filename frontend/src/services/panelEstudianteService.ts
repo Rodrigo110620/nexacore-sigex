@@ -126,6 +126,8 @@ export interface MiExamen {
   trasladadoDesde?: string | null
   /** Otros exámenes suyos que se cruzan en horario con este; null si ninguno. */
   cruceHorario?: string | null
+  /** «Primer parcial», «Examen final», «Segunda instancia»…; null si el examen no tiene tipo. */
+  tipo?: string | null
   /** Normas del examen que valen para todos. */
   normasGenerales: string[]
   /** Sus adaptaciones (normas particulares); nunca las de otros estudiantes. */

@@ -50,7 +50,7 @@ describe('ImportarUsuariosModal', () => {
     expect(await screen.findByText('Registrados')).toBeInTheDocument()
     expect(screen.getByText('2')).toBeInTheDocument()
     expect(screen.getByText('Fila 4: El email ya esta registrado')).toBeInTheDocument()
-    expect(screen.getByText(/recibió su contraseña temporal por correo/)).toBeInTheDocument()
+    expect(screen.getByText(/recibió por correo un enlace para crear su contraseña/)).toBeInTheDocument()
     expect(onImported).toHaveBeenCalledWith({ insertados: 2, ignorados: 1, errores: ['Fila 4: El email ya esta registrado'] })
   })
 

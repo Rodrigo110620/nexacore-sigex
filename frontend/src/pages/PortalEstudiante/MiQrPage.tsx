@@ -205,6 +205,7 @@ export default function MiQrPage() {
                   <article className="rounded-2xl border border-[#D8E3F5] bg-white p-5 shadow-sm">
                     <p className="text-xs font-semibold text-[#627A9B]">Tu próximo examen</p>
                     <p className="mt-1 text-xl font-bold text-[#011140]">{proximo.materia}</p>
+                    {proximo.tipo && <p className="text-sm font-semibold text-[#0439D9]">{proximo.tipo}</p>}
                     <p className="mt-3 flex items-center gap-2 text-sm text-[#011140]"><CalendarDays size={18} className="text-[#0439D9]" aria-hidden="true" /> {fechaLarga(proximo.fecha)}</p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <p className="flex items-center gap-2 text-sm text-[#011140]"><Clock size={18} className="text-[#0439D9]" aria-hidden="true" /> {horario(proximo)}</p>

@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
  *
  * Cada fila pasa por las mismas validaciones que el registro individual y se guarda con
  * {@link UsuarioService#registrar}, en su propia transacción: una fila con error no revierte
- * las demás. Como en el registro individual, cada usuario recibe su contraseña temporal por correo.
+ * las demás. Como en el registro individual, cada usuario recibe por correo un enlace para crear su contraseña.
  *
  * La columna estado es opcional (activo por defecto) y una columna id, como la que trae el CSV
  * exportado, se ignora: así el archivo exportado sirve de plantilla.

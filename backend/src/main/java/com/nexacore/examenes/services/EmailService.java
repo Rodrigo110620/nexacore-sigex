@@ -40,39 +40,6 @@ public class EmailService {
         this.frontendUrl = frontendUrl;
     }
 
-    /**
-     * Envía la contraseña temporal al correo del usuario recién registrado.
-     * La clave solo viaja por correo, así que un fallo se propaga para revertir el registro.
-     *
-     * @return true si se envió; false si el correo está deshabilitado (MAIL_ENABLED=false)
-     * @throws CorreoNoEnviadoException si el correo está habilitado pero no se pudo enviar
-     */
-    public boolean enviarPasswordTemporal(String destinatario, String nombreCompleto, String passwordTemporal) {
-        if (!enabled) {
-            log.warn("Correo deshabilitado (MAIL_ENABLED=false); no se envía la clave temporal a {}", destinatario);
-            return false;
-        }
-        if (!StringUtils.hasText(username)) {
-            log.error("MAIL_USERNAME vacío: no se puede enviar la clave temporal a {}", destinatario);
-            throw new CorreoNoEnviadoException(destinatario);
-        }
-
-        try {
-            MimeMessage mimeMessage = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, "UTF-8");
-            helper.setFrom(from);
-            helper.setTo(destinatario);
-            helper.setSubject("SIGEX — Tus credenciales de acceso");
-            helper.setText(construirHtmlBienvenida(nombreCompleto, destinatario, passwordTemporal), true);
-            enviarConReintento(mimeMessage);
-            log.info("Correo de bienvenida enviado a {}", destinatario);
-            return true;
-        } catch (MessagingException | MailException ex) {
-            log.error("No se pudo enviar correo a {}: {}", destinatario, ex.getMessage());
-            throw new CorreoNoEnviadoException(destinatario);
-        }
-    }
-
     /** Envía el QR como imagen adjunta tras guardar al estudiante. Un fallo no debe borrar su registro. */
     public boolean enviarQrEstudiante(String destinatario, String nombreCompleto, String codigoSis, byte[] qrPng) {
         if (!enabled || !StringUtils.hasText(username)) {
@@ -99,6 +66,40 @@ public class EmailService {
         return "<html><body style=\"font-family:Arial;color:#011140\"><h2>SIGEX</h2><p>Hola, " + escapar(nombreCompleto)
                 + ". Adjuntamos tu código QR para el ingreso a exámenes.</p><p><b>Código SIS:</b> " + escapar(codigoSis)
                 + "</p><p>Muéstralo desde tu celular o impreso al personal de control. No lo compartas con otras personas.</p></body></html>";
+    }
+
+    /**
+     * Bienvenida de una cuenta del personal (o «Reenviar acceso»): en vez de una contraseña, un enlace de un solo uso
+     * para elegirla, que vence en {@code horas}. Ninguna contraseña viaja por correo.
+     *
+     * @return true si se envió; false si el correo está deshabilitado (MAIL_ENABLED=false)
+     * @throws CorreoNoEnviadoException si el correo está habilitado pero no se pudo enviar
+     */
+    public boolean enviarAcceso(String destinatario, String nombreCompleto, String rawToken, long horas) {
+        if (!enabled) {
+            log.warn("Correo deshabilitado (MAIL_ENABLED=false); no se envía el enlace de acceso a {}", destinatario);
+            return false;
+        }
+        if (!StringUtils.hasText(username)) {
+            log.error("MAIL_USERNAME vacío: no se puede enviar el enlace de acceso a {}", destinatario);
+            throw new CorreoNoEnviadoException(destinatario);
+        }
+        String base = frontendUrl.endsWith("/") ? frontendUrl.substring(0, frontendUrl.length() - 1) : frontendUrl;
+        String url = base + "/reset-password?token=" + rawToken + "&nuevo=1";
+        try {
+            MimeMessage mimeMessage = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, "UTF-8");
+            helper.setFrom(from);
+            helper.setTo(destinatario);
+            helper.setSubject("SIGEX — Crea tu contraseña");
+            helper.setText(construirHtmlBienvenida(nombreCompleto, destinatario, url, horas), true);
+            enviarConReintento(mimeMessage);
+            log.info("Correo de acceso enviado a {}", destinatario);
+            return true;
+        } catch (MessagingException | MailException ex) {
+            log.error("No se pudo enviar correo a {}: {}", destinatario, ex.getMessage());
+            throw new CorreoNoEnviadoException(destinatario);
+        }
     }
 
     /**
@@ -218,10 +219,11 @@ public class EmailService {
         }
     }
 
-    private static String construirHtmlBienvenida(String nombreCompleto, String email, String passwordTemporal) {
+    private static String construirHtmlBienvenida(String nombreCompleto, String email, String enlace, long horas) {
         String nombre = escapar(nombreCompleto);
         String correo = escapar(email);
-        String clave = escapar(passwordTemporal);
+        String url = escapar(enlace);
+        String vence = String.valueOf(horas);
 
         return """
                 <!DOCTYPE html>
@@ -243,18 +245,22 @@ public class EmailService {
                               <p style="margin:0 0 8px;color:#011140;font-size:18px;font-weight:700;">Hola, %s</p>
                               <p style="margin:0 0 24px;color:#4A5568;font-size:14px;line-height:1.6;">
                                 Se creó tu cuenta en <strong style="color:#0439D9;">SIGEX</strong>.
-                                Usa estas credenciales para iniciar sesión. Te recomendamos cambiar la contraseña después del primer acceso.
+                                Para entrar, primero crea tu contraseña con el botón de abajo.
                               </p>
                               <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="background:#F8FBFF;border:1px solid #D8E3F5;border-radius:12px;">
                                 <tr>
                                   <td style="padding:20px 24px;">
                                     <p style="margin:0 0 4px;color:#627A9B;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Usuario (correo)</p>
-                                    <p style="margin:0 0 16px;color:#011140;font-size:15px;font-weight:600;">%s</p>
-                                    <p style="margin:0 0 4px;color:#627A9B;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Contraseña temporal</p>
-                                    <p style="margin:0;color:#0439D9;font-size:20px;font-weight:700;letter-spacing:2px;font-family:Consolas,Monaco,monospace;">%s</p>
+                                    <p style="margin:0;color:#011140;font-size:15px;font-weight:600;">%s</p>
                                   </td>
                                 </tr>
                               </table>
+                              <p style="margin:24px 0 0;text-align:center;">
+                                <a href="%s" style="display:inline-block;background:#0439D9;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;padding:12px 28px;border-radius:10px;">Crear mi contraseña</a>
+                              </p>
+                              <p style="margin:16px 0 0;color:#4A5568;font-size:12px;line-height:1.5;text-align:center;">
+                                El enlace sirve una sola vez y vence en %s horas. Si vence, pide al administrador que te reenvíe el acceso.
+                              </p>
                               <p style="margin:24px 0 0;color:#718096;font-size:12px;line-height:1.5;">
                                 Si no solicitaste esta cuenta, ignora este mensaje o contacta al administrador del sistema.
                               </p>
@@ -271,7 +277,7 @@ public class EmailService {
                   </table>
                 </body>
                 </html>
-                """.formatted(nombre, correo, clave);
+                """.formatted(nombre, correo, url, vence);
     }
 
     private static String construirHtmlReset(String nombreCompleto, String resetUrl, int expirationMinutes) {

@@ -6,6 +6,7 @@ import com.nexacore.examenes.dto.ReprogramarExamenRequest;
 import java.time.LocalDateTime;
 import com.nexacore.examenes.utils.MotivoReprogramacion;
 import com.nexacore.examenes.utils.EstadoExamen;
+import com.nexacore.examenes.utils.TipoExamen;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -287,6 +288,8 @@ public class ExamenService {
             throw new IllegalArgumentException(ExamenControlService.minimoPorAulas(adicionales.size() + 1));
         }
         Paralelo paralelo = resolverParalelo(materia, docente, request.idParalelo());
+        TipoExamen tipo = request.tipo() == null ? null : TipoExamen.exigir(request.tipo());
+        validarTipoEnGrupo(paralelo.getId().getIdParalelo(), tipo, request.fecha(), request.horaInicio(), null);
         validarGrupoSinCruce(paralelo.getId().getIdParalelo(), request.fecha(), request.horaInicio(), request.duracionMinutos(), null);
         validarNoExisteExamenDuplicado(materia.getId(), paralelo.getId().getIdParalelo(),
                 request.fecha(), request.horaInicio(), request.duracionMinutos(), null);
@@ -309,6 +312,7 @@ public class ExamenService {
         examen.setIdAmbiente(ambiente.getId());
         examen.setEstado("programado");
         examen.setModoReparto(modoReparto(request.modoReparto(), Examen.MODO_ALFABETICO));
+        examen.setTipo(tipo == null ? null : tipo.name());
         normasExamenService.validarParaRegistro(request.normasGenerales(), request.normasParticulares());
         Examen guardado = examenRepository.save(examen);
         normasExamenService.registrar(idExamen, request.normasGenerales(), request.normasParticulares());
@@ -385,10 +389,14 @@ public class ExamenService {
         if (cambiaParalelo) {
             examen = moverAParalelo(examen, resolverParalelo(materia, docente, request.idParalelo()));
         }
+        // null conserva el tipo que tenía (también «sin especificar» en exámenes de antes de V69).
+        TipoExamen tipo = request.tipo() == null ? TipoExamen.de(examen.getTipo()) : TipoExamen.exigir(request.tipo());
+        validarTipoEnGrupo(examen.getId().getIdParalelo(), tipo, request.fecha(), request.horaInicio(), idExamen);
         validarGrupoSinCruce(examen.getId().getIdParalelo(), request.fecha(), request.horaInicio(), request.duracionMinutos(), idExamen);
         validarNoExisteExamenDuplicado(materia.getId(), examen.getId().getIdParalelo(),
                 request.fecha(), request.horaInicio(), request.duracionMinutos(), idExamen);
 
+        examen.setTipo(tipo == null ? null : tipo.name());
         examen.setFecha(request.fecha());
         examen.setHoraInicio(request.horaInicio());
         examen.setDuracionMinutos(request.duracionMinutos());
@@ -503,6 +511,8 @@ public class ExamenService {
         Conjunto conjunto = new Conjunto(examen.getIdMateria(), examen.getIdDocente());
         validarSinConflicto(ambiente.getId(), request.fecha(), request.horaInicio(), request.duracionMinutos(), idExamen, conjunto);
         validarDocenteSinCruce(conjunto, request.fecha(), request.horaInicio(), request.duracionMinutos(), idExamen);
+        validarTipoEnGrupo(examen.getId().getIdParalelo(), TipoExamen.de(examen.getTipo()),
+                request.fecha(), request.horaInicio(), idExamen);
         validarGrupoSinCruce(examen.getId().getIdParalelo(), request.fecha(), request.horaInicio(), request.duracionMinutos(), idExamen);
         validarNoExisteExamenDuplicado(examen.getIdMateria(), examen.getId().getIdParalelo(),
                 request.fecha(), request.horaInicio(), request.duracionMinutos(), idExamen);
@@ -569,6 +579,50 @@ public class ExamenService {
                             + " entre " + otro.getHoraInicio() + " y " + finDe(otro)
                             + ". Elige otro horario o ambiente.");
         }
+    }
+
+    private static final java.time.format.DateTimeFormatter DIA = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /**
+     * Tipo de examen dentro del grupo (V69), como en la UMSS: cada tipo una sola vez por grupo (el grupo ya es del
+     * periodo) y en orden: primer parcial, segundo, tercero (si la materia lo tiene), final y segunda instancia.
+     * El examen de mesa va aparte. Los cancelados y los exámenes sin tipo (de antes de V69) no cuentan.
+     */
+    private void validarTipoEnGrupo(Integer idParalelo, TipoExamen tipo, java.time.LocalDate fecha, LocalTime inicio,
+                                    Integer idExamenExcluido) {
+        if (tipo == null) {
+            return;
+        }
+        LocalDateTime este = LocalDateTime.of(fecha, inicio);
+        for (Examen otro : examenRepository.vigentesDelParalelo(idParalelo)) {
+            TipoExamen suyo = TipoExamen.de(otro.getTipo());
+            if (suyo == null || (idExamenExcluido != null && otro.getId().getIdExamen().equals(idExamenExcluido))) {
+                continue;
+            }
+            LocalDateTime delOtro = LocalDateTime.of(otro.getFecha(), otro.getHoraInicio());
+            String cuando = otro.getFecha().format(DIA);
+            if (suyo == tipo) {
+                throw new ConflictoExamenException("Este grupo ya tiene " + (tipo.femenino() ? "una " : "un ")
+                        + tipo.etiqueta().toLowerCase(java.util.Locale.ROOT) + " (" + cuando + "). Si cambió la fecha, "
+                        + "edítalo o reprográmalo en vez de registrar otro.");
+            }
+            if (suyo.vaAntesDe(tipo) && !delOtro.isBefore(este)) {
+                throw new ConflictoExamenException(conArticulo(tipo) + " tiene que ser después " + delArticulo(suyo)
+                        + " del grupo (" + cuando + ").");
+            }
+            if (tipo.vaAntesDe(suyo) && !este.isBefore(delOtro)) {
+                throw new ConflictoExamenException(conArticulo(tipo) + " tiene que ser antes " + delArticulo(suyo)
+                        + " del grupo (" + cuando + ").");
+            }
+        }
+    }
+
+    private static String conArticulo(TipoExamen tipo) {
+        return (tipo.femenino() ? "La " : "El ") + tipo.etiqueta().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static String delArticulo(TipoExamen tipo) {
+        return (tipo.femenino() ? "de la " : "del ") + tipo.etiqueta().toLowerCase(java.util.Locale.ROOT);
     }
 
     /**
@@ -931,6 +985,7 @@ public class ExamenService {
         datos.put("estado", examen.getEstado());
         datos.put("normas", normasExamenService.resumen(examen.getId().getIdExamen()));
         datos.put("modoReparto", examen.getModoReparto());
+        datos.put("tipo", examen.getTipo());
         return datos;
     }
 
@@ -1023,6 +1078,7 @@ public class ExamenService {
                 examen.getIdDocente(),
                 aulas,
                 examen.getModoReparto(),
-                catalogos.grupos().get(examen.getId().getIdParalelo()));
+                catalogos.grupos().get(examen.getId().getIdParalelo()),
+                examen.getTipo());
     }
 }

@@ -46,8 +46,22 @@ public record CrearExamenRequest(
         Integer idParalelo,
 
         /** Personal de control que se asigna junto con el examen (opcional; también se puede asignar después). */
-        List<Integer> idsPersonalControl
+        List<Integer> idsPersonalControl,
+
+        /** Tipo de examen (TipoExamen): primer parcial, segundo parcial, final… Obligatorio al registrar. */
+        @NotBlank(message = "Elige el tipo de examen")
+        String tipo
 ) {
+    public CrearExamenRequest(String asignatura, String docente, LocalDate fecha, LocalTime horaInicio,
+                              Integer duracionMinutos, Integer idAmbiente, List<String> normasGenerales,
+                              List<NormaParticularRequest> normasParticulares, Integer idMateria, Integer idDocente,
+                              List<Integer> idAmbientesAdicionales, String modoReparto, Integer idParalelo,
+                              List<Integer> idsPersonalControl) {
+        this(asignatura, docente, fecha, horaInicio, duracionMinutos, idAmbiente, normasGenerales,
+                normasParticulares, idMateria, idDocente, idAmbientesAdicionales, modoReparto, idParalelo,
+                idsPersonalControl, null);
+    }
+
     public CrearExamenRequest(String asignatura, String docente, LocalDate fecha, LocalTime horaInicio,
                               Integer duracionMinutos, Integer idAmbiente, List<String> normasGenerales,
                               List<NormaParticularRequest> normasParticulares, Integer idMateria, Integer idDocente,

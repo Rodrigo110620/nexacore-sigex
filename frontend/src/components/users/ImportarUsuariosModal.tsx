@@ -118,7 +118,7 @@ export default function ImportarUsuariosModal({ open, onClose, onImported }: Imp
               </div>
             </div>
             {result.insertados > 0 && (
-              <p className="text-xs text-[#45628D]">Cada usuario registrado recibió su contraseña temporal por correo.</p>
+              <p className="text-xs text-[#45628D]">Cada usuario registrado recibió por correo un enlace para crear su contraseña (vence en 72 horas).</p>
             )}
             {result.errores.length > 0 ? (
               <div>
@@ -147,7 +147,7 @@ export default function ImportarUsuariosModal({ open, onClose, onImported }: Imp
               <p>Columnas requeridas (separadas por coma o punto y coma):</p>
               <p className="mt-1 break-words font-mono text-[11px] font-semibold text-[#0439D9]">{COLUMNAS.join(', ')}</p>
               <p className="mt-1 text-[11px] text-[#45628D]">
-                El correo no se pide: se genera <span className="font-mono font-semibold">nombre.apellido@umss.edu</span> (con 2, 3… si ya existe) y ahí llega la contraseña temporal.
+                El correo no se pide: se genera <span className="font-mono font-semibold">nombre.apellido@umss.edu</span> (con 2, 3… si ya existe) y ahí llega el enlace para crear la contraseña.
                 Opcional: <span className="font-mono font-semibold">estado</span> (activo o inactivo; por defecto activo).
                 Roles válidos: <span className="font-semibold">{roles.map((r) => r.value).join(', ')}</span>.
                 El CSV exportado del listado también sirve como plantilla.

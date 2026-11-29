@@ -10,7 +10,7 @@ import { getUserAvatarPalette } from '../../components/users/userAvatar.utils'
 import { useAuth } from '../../context/AuthContext'
 import { listarExamenes, type ExamenDto } from '../../services/examenService'
 import { listarPeriodos, type PeriodoDto } from '../../services/periodoService'
-import { addMinutes, fechaLocal, formatFecha, horaCorta, initialsOfName } from '../../utils/examenFormat'
+import { addMinutes, fechaLocal, formatFecha, horaCorta, initialsOfName, materiaYGrupo, textoTipoExamen } from '../../utils/examenFormat'
 import useEnVivo from '../../hooks/useEnVivo'
 import EstadoExamenBadge from '../../components/examenes/EstadoExamenBadge'
 import { ordenarPorFase, tiempoExamen } from '../../utils/tiempoExamen'
@@ -180,6 +180,7 @@ export default function ExamenesPage() {
         (e.fecha ?? '').includes(q) ||
         formatFecha(e.fecha).includes(q) ||
         contiene(e.docente, q) ||
+        contiene(textoTipoExamen(e.tipo), q) ||
         (e.grupo ?? '').toLowerCase() === q
       )
     })
@@ -376,7 +377,7 @@ export default function ExamenesPage() {
                       <button type="button" onClick={() => navigate(`/dashboard/examenes/${e.idExamen}/${e.idParalelo}`)}
                         className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#D1FAE5] bg-white px-3 py-2 text-left hover:border-[#22C55E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]/40">
                         <span className="min-w-0">
-                          <span className="block truncate text-sm font-bold text-[#011140]">{e.asignatura}{e.grupo ? ` · ${e.grupo}` : ''}</span>
+                          <span className="block truncate text-sm font-bold text-[#011140]">{materiaYGrupo(e)}</span>
                           <span className="block truncate text-[11px] text-[#627A9B]">{horaCorta(e.horaInicio)} – {addMinutes(e.horaInicio, e.duracionMinutos)} · {e.ambienteNombre}</span>
                         </span>
                         <Cuenta examen={e} />
@@ -428,7 +429,7 @@ export default function ExamenesPage() {
                             <div className="min-w-0">
                               <p className="truncate text-sm font-bold text-[#011140]">{e.asignatura}</p>
                               <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-[#627A9B]">
-                                <GrupoBadge grupo={e.grupo} /> Cód: {e.sigla || '—'}
+                                <GrupoBadge grupo={e.grupo} /> Cód: {e.sigla || '—'}{textoTipoExamen(e.tipo) && <> · <span className="font-semibold text-[#0439D9]">{textoTipoExamen(e.tipo)}</span></>}
                               </p>
                             </div>
                             <div className="flex shrink-0 flex-col items-end gap-1">
@@ -497,7 +498,7 @@ export default function ExamenesPage() {
                               <ExamAvatar examen={e} size="compact" />
                               <span>
                                 <span className="block font-semibold">{e.asignatura}</span>
-                                <span className="mt-0.5 block text-xs text-gray-500">Cód: {e.sigla || '—'}</span>
+                                <span className="mt-0.5 block text-xs text-gray-500">Cód: {e.sigla || '—'}{textoTipoExamen(e.tipo) && <> · <span className="font-semibold text-[#0439D9]">{textoTipoExamen(e.tipo)}</span></>}</span>
                               </span>
                             </div>
                           </th>
