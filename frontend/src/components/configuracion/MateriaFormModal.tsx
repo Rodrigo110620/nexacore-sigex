@@ -4,8 +4,33 @@ import { crearMateria, editarMateria, type MateriaConCarreras } from '../../serv
 import type { CarreraOption } from '../../types/estudiante'
 import { ConfirmDiscardDialog } from '../examenes/ExamFormDialogs'
 
-const SIGLA = /^[A-Za-z0-9][A-Za-z0-9-]{1,14}$/
+const SIGLA = /^[A-Za-z0-9][A-Za-z0-9]*(?:-[A-Za-z0-9]+)?$/
 const inputClass = 'mt-1 h-10 w-full rounded-md border border-[#C9D7EC] bg-white px-3 text-[13px] font-normal text-[#011140] outline-none focus:border-[#0439D9] focus:ring-2 focus:ring-[#DCE7FF]'
+
+function validarSigla(valor: string): string {
+  const sigla = valor.trim()
+  if (!sigla) return ''
+  if (!SIGLA.test(sigla)) return 'Usa de 2 a 15 letras, números y guiones; sin guiones al inicio o al final.'
+  if (/--/.test(sigla)) return 'La sigla no puede tener guiones consecutivos.'
+  if (/(.)\1{3,}/i.test(sigla)) return 'La sigla no puede repetir el mismo carácter cuatro veces seguidas.'
+  return ''
+}
+
+function validarNombre(valor: string): string {
+  const nombre = valor.trim().replace(/\s+/g, ' ')
+  if (!nombre) return 'El nombre de la materia es obligatorio.'
+  if (nombre.length < 3 || nombre.length > 100) return 'El nombre debe tener entre 3 y 100 caracteres.'
+  if (!/^[\p{L}0-9 ().,-]+$/u.test(nombre) || !/\p{L}/u.test(nombre)) return 'Usa letras, números, espacios, puntos, comas o guiones.'
+  if (/--/.test(nombre)) return 'El nombre no puede tener guiones consecutivos.'
+  if (/(.)\1{3,}/iu.test(nombre)) return 'El nombre no puede repetir el mismo carácter cuatro veces seguidas.'
+  const palabras = nombre.toLocaleLowerCase('es').match(/\p{L}+/gu) ?? []
+  if (!palabras.some((p) => /[aeiouáéíóúü]/u.test(p))) return 'Escribe un nombre de materia reconocible, con vocales.'
+  if (palabras.some((p) => p.length >= 5 && !/[aeiouáéíóúü]/u.test(p))
+    || (nombre.replace(/[^\p{L}0-9]/gu, '').length >= 6 && !/[aeiouáéíóúü]/u.test(nombre))) {
+    return 'Revisa el nombre: debe contener palabras con vocales.'
+  }
+  return ''
+}
 
 function mensajeDe(err: unknown, porDefecto: string): string {
   const data = (err as { response?: { data?: { mensaje?: string; errores?: Record<string, string> } } }).response?.data
@@ -29,6 +54,7 @@ export default function MateriaFormModal({ materia, carreras, onClose, onGuardad
   const [elegidas, setElegidas] = useState<Set<number>>(new Set(materia?.carreras.map((c) => c.idCarrera) ?? []))
   const [facultadElegida, setFacultad] = useState('')
   const [error, setError] = useState('')
+  const [erroresCampo, setErroresCampo] = useState<{ sigla?: string; nombre?: string }>({})
   const [guardando, setGuardando] = useState(false)
   const [descartar, setDescartar] = useState(false)
 
@@ -51,8 +77,9 @@ export default function MateriaFormModal({ materia, carreras, onClose, onGuardad
 
   const guardar = async () => {
     if (guardando) return
-    if (sigla.trim() && !SIGLA.test(sigla.trim())) { setError('La sigla debe tener de 2 a 15 letras, números o guiones (p. ej. 2010017 o INF-112).'); return }
-    if (nombre.trim().length < 3) { setError('El nombre debe tener al menos 3 caracteres.'); return }
+    const nuevosErrores = { sigla: validarSigla(sigla), nombre: validarNombre(nombre) }
+    setErroresCampo(nuevosErrores)
+    if (nuevosErrores.sigla || nuevosErrores.nombre) { setError('Corrige los campos señalados para continuar.'); return }
     setGuardando(true)
     setError('')
     try {
@@ -84,13 +111,17 @@ export default function MateriaFormModal({ materia, carreras, onClose, onGuardad
           <div className="grid gap-3 sm:grid-cols-[11rem_1fr]">
             <label className="block text-xs font-semibold text-[#011140]">Sigla
               <div className="relative">
-                <input name="sigla" value={sigla} maxLength={15} autoFocus={nueva} onChange={(e) => setSigla(e.target.value.toUpperCase())}
-                  placeholder={nueva ? 'Opcional (Ej: 2010017)' : ''} className={`${inputClass} bg-[#F8FAFC] pr-16 font-mono`} />
+                <input name="sigla" value={sigla} maxLength={15} autoFocus={nueva} aria-invalid={Boolean(erroresCampo.sigla)} aria-describedby={erroresCampo.sigla ? 'materia-sigla-error materia-sigla-conteo' : 'materia-sigla-conteo'} onChange={(e) => { setSigla(e.target.value.toUpperCase()); setErroresCampo((prev) => ({ ...prev, sigla: validarSigla(e.target.value.toUpperCase()) || undefined })) }}
+                  placeholder={nueva ? 'Opcional (Ej: 2010017)' : ''} className={`${inputClass} bg-[#F8FAFC] pr-16 font-mono ${erroresCampo.sigla ? 'border-red-500' : ''}`} />
                 <span className="pointer-events-none absolute right-2 top-3 rounded bg-[#E1ECFF] px-1.5 py-0.5 text-[9px] font-bold text-[#0439D9]">ÚNICO</span>
               </div>
+              <span id="materia-sigla-conteo" className="mt-1 block text-right text-[10px] font-normal text-[#627A9B]">{sigla.length}/15 caracteres</span>
+              {erroresCampo.sigla && <span id="materia-sigla-error" role="alert" className="mt-1 block text-[11px] font-semibold text-[#B42318]">{erroresCampo.sigla}</span>}
             </label>
             <label className="block text-xs font-semibold text-[#011140]">Nombre de la materia <b className="text-red-500">*</b>
-              <input name="nombre" value={nombre} maxLength={100} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Base de Datos I" className={inputClass} />
+              <input name="nombre" value={nombre} maxLength={100} aria-invalid={Boolean(erroresCampo.nombre)} aria-describedby={erroresCampo.nombre ? 'materia-nombre-error materia-nombre-conteo' : 'materia-nombre-conteo'} onChange={(e) => { setNombre(e.target.value); setErroresCampo((prev) => ({ ...prev, nombre: validarNombre(e.target.value) || undefined })) }} placeholder="Ej: Base de Datos I" className={`${inputClass} ${erroresCampo.nombre ? 'border-red-500' : ''}`} />
+              <span id="materia-nombre-conteo" className="mt-1 block text-right text-[10px] font-normal text-[#627A9B]">{nombre.length}/100 caracteres</span>
+              {erroresCampo.nombre && <span id="materia-nombre-error" role="alert" className="mt-1 block text-[11px] font-semibold text-[#B42318]">{erroresCampo.nombre}</span>}
             </label>
           </div>
           <p className="rounded-md border border-[#D8E3F5] bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#627A9B]">
