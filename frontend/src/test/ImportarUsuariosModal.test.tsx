@@ -13,7 +13,7 @@ vi.mock('../hooks/useRoles', () => ({
 
 const mockedImportar = vi.mocked(importarUsuarios)
 
-function elegirArchivo(nombre: string, contenido = 'nombre,apellidos,ci,email,rol\n') {
+function elegirArchivo(nombre: string, contenido = 'nombre,apellidos,ci,rol\n') {
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
   fireEvent.change(input, { target: { files: [new File([contenido], nombre, { type: 'text/csv' })] } })
 }
@@ -26,7 +26,7 @@ describe('ImportarUsuariosModal', () => {
   it('muestra las columnas requeridas y los roles válidos', () => {
     render(<ImportarUsuariosModal open onClose={vi.fn()} onImported={vi.fn()} />)
 
-    expect(screen.getByText('nombre, apellidos, ci, email, rol')).toBeInTheDocument()
+    expect(screen.getByText('nombre, apellidos, ci, rol')).toBeInTheDocument()
     expect(screen.getByText('ADMIN, DOCENTE, CONTROL')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Importar' })).toBeDisabled()
   })

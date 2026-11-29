@@ -124,6 +124,14 @@ public class UsuarioController {
      *
      * @return 200 OK con la lista de roles: ADMIN, DOCENTE, CONTROL
      */
+    @Operation(summary = "Correo sugerido", description = "nombre.apellido@umss.edu libre (con 2, 3… si ya existe), a partir del nombre y los apellidos.")
+    @PreAuthorize("@permisos.tiene(authentication, 'USUARIOS_GESTIONAR')")
+    @GetMapping("/correo-sugerido")
+    public java.util.Map<String, String> correoSugerido(@org.springframework.web.bind.annotation.RequestParam String nombre,
+                                                        @org.springframework.web.bind.annotation.RequestParam String apellidos) {
+        return java.util.Map.of("email", usuarioService.correoSugerido(nombre, apellidos));
+    }
+
     @Operation(summary = "Listar roles", description = "Devuelve los roles disponibles para asignar al registrar un usuario.")
     @PreAuthorize("@permisos.tiene(authentication, 'USUARIOS_GESTIONAR')")
     @GetMapping("/roles")

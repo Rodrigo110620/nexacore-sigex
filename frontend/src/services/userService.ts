@@ -67,8 +67,15 @@ export async function importarUsuarios(file: File): Promise<ImportarUsuariosResp
 }
 
 /** Plantilla vacía con las columnas de la importación y una fila de ejemplo. */
+/** nombre.apellido@umss.edu libre (2, 3… si ya existe), a partir del nombre: el correo del personal no se escribe a mano. */
+export async function sugerirCorreo(nombre: string, apellidos: string): Promise<string> {
+  const { data } = await api.get<{ email: string }>('/usuarios/correo-sugerido', { params: { nombre, apellidos } })
+  return data.email
+}
+
 export function descargarPlantillaUsuarios(): void {
-  const contenido = '\uFEFFnombre;apellidos;ci;email;rol;estado\nAna;Rojas Vidal;6512340;ana.rojas@umss.edu;CONTROL;activo\n'
+  // Sin columna de correo: se genera nombre.apellido@umss.edu, como el de los estudiantes sale de su código SIS.
+  const contenido = '\uFEFFnombre;apellidos;ci;rol;estado\nAna;Rojas Vidal;6512340;CONTROL;activo\n'
   const url = URL.createObjectURL(new Blob([contenido], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url

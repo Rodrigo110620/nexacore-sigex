@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { sugerirCorreo } from '../../services/userService';
 import api from '../../services/api';
 import { gruposPorMateria, type MateriaDto } from '../../services/materiaService';
 import {
@@ -63,7 +64,10 @@ export function useRegisterUserForm(onSuccess?: () => void): UseRegisterUserForm
   const [success, setSuccess] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
 
+  const correoManual = useRef(false);
+
   const resetAll = () => {
+    correoManual.current = false;
     setStep(1);
     setForm(INITIAL_FORM_STATE);
     setMateriasEstado([]);
@@ -75,7 +79,20 @@ export function useRegisterUserForm(onSuccess?: () => void): UseRegisterUserForm
     setRegisteredEmail('');
   };
 
+  // El correo se sugiere con el nombre y los apellidos (nombre.apellido@umss.edu) mientras nadie lo escriba a mano.
+  useEffect(() => {
+    if (correoManual.current || !form.nombre.trim() || !form.apellidos.trim()) return;
+    let vigente = true;
+    const id = window.setTimeout(() => {
+      sugerirCorreo(form.nombre.trim(), form.apellidos.trim())
+        .then((email) => { if (vigente && !correoManual.current && email) setForm((f) => ({ ...f, email })); })
+        .catch(() => undefined);
+    }, 400);
+    return () => { vigente = false; window.clearTimeout(id); };
+  }, [form.nombre, form.apellidos]);
+
   const handleChange = (field: keyof RegisterUserFormState, value: string | boolean | Rol) => {
+    if (field === 'email') correoManual.current = String(value).trim() !== '';
     setForm({ ...form, [field]: value });
     if (errors[field as keyof FormErrors]) {
       setErrors((prev) => {

@@ -45,7 +45,8 @@ public class ImportacionUsuariosService {
         if (notificacionEnVivo != null) notificacionEnVivo.emitirCambio(tipo, null, idEstudiante);
     }
 
-    static final List<String> COLUMNAS = List.of("nombre", "apellidos", "ci", "email", "rol");
+    /** El correo no se pide: se genera nombre.apellido@umss.edu (si un archivo viejo trae «email», se ignora). */
+    static final List<String> COLUMNAS = List.of("nombre", "apellidos", "ci", "rol");
     static final int MAX_FILAS = 500;
 
     private final UsuarioService usuarioService;
@@ -62,7 +63,6 @@ public class ImportacionUsuariosService {
         int insertados = 0;
         int ignorados = 0;
         List<String> errores = new ArrayList<>();
-        Set<String> emailEnArchivo = new HashSet<>();
         Set<String> ciEnArchivo = new HashSet<>();
 
         try (CSVParser parser = CSVParser.parse(contenido, LecturaCsv.formato(contenido))) {
@@ -80,7 +80,7 @@ public class ImportacionUsuariosService {
             for (CSVRecord fila : filas) {
                 // +1 por la fila de encabezados: coincide con la numeración de Excel.
                 String prefijo = "Fila " + (fila.getRecordNumber() + 1) + ": ";
-                String error = procesarFila(fila, emailEnArchivo, ciEnArchivo);
+                String error = procesarFila(fila, ciEnArchivo);
                 if (error == null) {
                     insertados++;
                 } else {
@@ -99,7 +99,7 @@ public class ImportacionUsuariosService {
     }
 
     /** Devuelve el motivo por el que la fila no se importó, o null si se registró. */
-    private String procesarFila(CSVRecord fila, Set<String> emailEnArchivo, Set<String> ciEnArchivo) {
+    private String procesarFila(CSVRecord fila, Set<String> ciEnArchivo) {
         if (!fila.isConsistent()) {
             return "La cantidad de columnas no coincide con los encabezados.";
         }
@@ -113,7 +113,7 @@ public class ImportacionUsuariosService {
             LecturaCsv.valor(fila, "nombre"),
             LecturaCsv.valor(fila, "apellidos"),
             LecturaCsv.valor(fila, "ci"),
-            LecturaCsv.valor(fila, "email").toLowerCase(Locale.ROOT),
+            usuarioService.correoSugerido(LecturaCsv.valor(fila, "nombre"), LecturaCsv.valor(fila, "apellidos")),
             LecturaCsv.valor(fila, "rol").toUpperCase(Locale.ROOT),
             !estado.equals("inactivo"),
             true,
@@ -125,9 +125,7 @@ public class ImportacionUsuariosService {
             return MensajesValidacion.unir(violaciones);
         }
 
-        if (!emailEnArchivo.add(request.email())) {
-            return "El correo " + request.email() + " está repetido en el archivo.";
-        }
+        // El correo lo genera el sistema y nunca se repite: las filas repetidas se detectan por el C.I.
         if (!ciEnArchivo.add(request.ci())) {
             return "El CI " + request.ci() + " está repetido en el archivo.";
         }

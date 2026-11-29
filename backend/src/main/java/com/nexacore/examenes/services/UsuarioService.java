@@ -469,6 +469,39 @@ public class UsuarioService {
      * Elimina espacios extremos, colapsa espacios dobles y rechaza la misma letra repetida.
      */
     /** Los correos se guardan en minúsculas: "Ana@UMSS.edu.bo" y "ana@umss.edu.bo" son el mismo usuario. */
+    /**
+     * Correo del personal a partir del nombre: primer nombre y primer apellido, sin tildes ni ñ, en minúsculas
+     * («Ana María Rojas Vidal» → ana.rojas@umss.edu). Si ya lo usa un usuario o un estudiante: ana.rojas2, ana.rojas3…
+     * Lo usan la importación (que ya no pide el correo) y el formulario (como sugerencia que se puede editar).
+     * Vacío si el nombre o los apellidos no tienen letras.
+     */
+    public String correoSugerido(String nombre, String apellidos) {
+        String primero = correoBase(nombre, apellidos);
+        if (primero.isEmpty()) return "";
+        String base = primero.substring(0, primero.indexOf('@'));
+        for (int n = 1; ; n++) {
+            String candidato = base + (n == 1 ? "" : String.valueOf(n)) + "@" + DOMINIO_PERSONAL;
+            if (usuarioRepository.findByEmail(candidato).isEmpty() && !estudianteRepository.existsByEmailIgnoreCase(candidato)) {
+                return candidato;
+            }
+        }
+    }
+
+    public static final String DOMINIO_PERSONAL = "umss.edu";
+
+    /** nombre.apellido@umss.edu sin mirar si ya existe; vacío si el nombre o los apellidos no tienen letras. */
+    public static String correoBase(String nombre, String apellidos) {
+        String n = parteDeCorreo(nombre), a = parteDeCorreo(apellidos);
+        return n.isEmpty() || a.isEmpty() ? "" : n + "." + a + "@" + DOMINIO_PERSONAL;
+    }
+
+    /** La primera palabra, sin tildes ni ñ y solo con letras y números. */
+    static String parteDeCorreo(String texto) {
+        String palabra = texto == null ? "" : texto.trim().split("\\s+")[0];
+        return java.text.Normalizer.normalize(palabra, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
     /** Dominios del personal: @umss.edu y @umss.edu.bo. El de estudiantes (@est.umss.edu) es solo de su cuenta. */
     public static final String MSG_DOMINIO_PERSONAL =
             "El personal usa su correo @umss.edu (o @umss.edu.bo); @est.umss.edu es solo para las cuentas de estudiantes.";
