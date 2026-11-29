@@ -20,7 +20,7 @@ function validarNombre(valor: string): string {
   const nombre = valor.trim().replace(/\s+/g, ' ')
   if (!nombre) return 'El nombre de la materia es obligatorio.'
   if (nombre.length < 3 || nombre.length > 100) return 'El nombre debe tener entre 3 y 100 caracteres.'
-  if (!/^[\p{L}0-9 ().,\-]+$/u.test(nombre) || !/\p{L}/u.test(nombre)) return 'Usa letras, números, espacios, puntos, comas o guiones.'
+  if (!/^[\p{L}0-9 ().,-]+$/u.test(nombre) || !/\p{L}/u.test(nombre)) return 'Usa letras, números, espacios, puntos, comas o guiones.'
   if (/--/.test(nombre)) return 'El nombre no puede tener guiones consecutivos.'
   if (/(.)\1{3,}/iu.test(nombre)) return 'El nombre no puede repetir el mismo carácter cuatro veces seguidas.'
   const palabras = nombre.toLocaleLowerCase('es').match(/\p{L}+/gu) ?? []
