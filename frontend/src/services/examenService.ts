@@ -3,6 +3,9 @@ import api from './api'
 /** ALFABETICO: cada uno sabe su aula antes. LLEGADA: se llena la primera aula con los que van llegando. */
 export type ModoReparto = 'ALFABETICO' | 'LLEGADA'
 
+/** Tipo de examen como en la UMSS (V69). Los exámenes de antes no tienen tipo (null = «Sin especificar»). */
+export type TipoExamen = 'PRIMER_PARCIAL' | 'SEGUNDO_PARCIAL' | 'TERCER_PARCIAL' | 'FINAL' | 'SEGUNDA_INSTANCIA' | 'MESA'
+
 export interface NormaParticularDto {
   estudiante: string
   texto: string
@@ -27,6 +30,7 @@ export interface CrearExamenPayload {
   modoReparto?: ModoReparto
   /** Personal de control asignado junto con el examen (opcional). */
   idsPersonalControl?: number[]
+  tipo: TipoExamen
 }
 
 /** Aula de un examen en el orden en que se llena (0 = principal). capacidad null: aforo sin registrar. */
@@ -59,6 +63,8 @@ export interface ExamenDto {
   /** Aula principal y adicionales; puede faltar en respuestas antiguas. */
   aulas?: AulaExamenDto[]
   modoReparto?: ModoReparto
+  /** null o ausente: examen registrado antes de que existiera el tipo. */
+  tipo?: TipoExamen | null
 }
 
 /** Sin periodo: los del periodo activo; con TODOS_LOS_PERIODOS (periodoService), de todos. */
@@ -122,6 +128,8 @@ export interface ActualizarExamenPayload {
   idAmbientesAdicionales?: number[]
   /** Sin enviar, el examen conserva su modo. */
   modoReparto?: ModoReparto
+  /** Sin enviar, el examen conserva su tipo. */
+  tipo?: TipoExamen
 }
 
 export async function actualizarExamen(

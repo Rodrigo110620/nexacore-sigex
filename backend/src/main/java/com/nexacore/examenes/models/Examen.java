@@ -75,6 +75,10 @@ public class Examen {
     @Column(name = "modo_reparto", nullable = false, length = 12)
     private String modoReparto = MODO_ALFABETICO;
 
+    /** PRIMER_PARCIAL, SEGUNDO_PARCIAL, TERCER_PARCIAL, FINAL, SEGUNDA_INSTANCIA o MESA (V69); null = sin especificar. */
+    @Column(name = "tipo", length = 20)
+    private String tipo;
+
     public static final String MODO_ALFABETICO = "ALFABETICO";
     public static final String MODO_LLEGADA = "LLEGADA";
 
