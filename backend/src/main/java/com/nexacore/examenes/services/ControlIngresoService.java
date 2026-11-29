@@ -433,13 +433,16 @@ public class ControlIngresoService {
         if (examen == null || examen.getFecha() == null || examen.getHoraInicio() == null || examen.getDuracionMinutos() == null) {
             return null;
         }
-        java.time.LocalTime inicio = examen.getHoraInicio();
-        java.time.LocalTime fin = inicio.plusMinutes(examen.getDuracionMinutos());
+        // Con fecha y hora: un examen que pasa la medianoche (22:30 + 90 min) «terminaba» a las 00:00, antes de
+        // empezar, y no se cruzaba con nada.
+        LocalDateTime inicio = examen.getFecha().atTime(examen.getHoraInicio());
+        LocalDateTime fin = inicio.plusMinutes(examen.getDuracionMinutos());
         for (AsistenciaExamenRepository.IngresoEnCurso otro : asistenciaRepository.ingresosEnCursoDelDia(
                 asistencia.getId().getIdEstudiante(), asistencia.getId().getIdExamen(), examen.getFecha())) {
             if (otro.horaInicio() == null || otro.duracionMinutos() == null) continue;
-            java.time.LocalTime otroFin = otro.horaInicio().plusMinutes(otro.duracionMinutos());
-            if (inicio.isBefore(otroFin) && otro.horaInicio().isBefore(fin)) {
+            LocalDateTime otroInicio = examen.getFecha().atTime(otro.horaInicio());
+            LocalDateTime otroFin = otroInicio.plusMinutes(otro.duracionMinutos());
+            if (inicio.isBefore(otroFin) && otroInicio.isBefore(fin)) {
                 String desde = otro.fechaHoraIngreso() == null ? ""
                         : " desde las " + otro.fechaHoraIngreso().toLocalTime().withNano(0).toString().substring(0, 5);
                 return "Ya está rindiendo " + otro.materia() + (otro.aula() == null ? "" : " en el aula " + otro.aula())
