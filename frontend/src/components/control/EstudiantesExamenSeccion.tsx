@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import UserPagination from '../users/TablePagination'
 import EstudiantesExamenLista from './EstudiantesExamenLista'
 import type { EstudianteAsignado, FiltroEstado, ResumenEstudiantes } from '../../services/controlExamenService'
@@ -45,6 +46,23 @@ export default function EstudiantesExamenSeccion({
 }: EstudiantesExamenSeccionProps) {
   const cuentas = resumen ? { ...resumen, ausentes: Math.max(0, resumen.habilitados - resumen.ingresados) } : undefined
   const vistaPrevia = cargando && Boolean(pagina?.contenido.length)
+  const resultados = useRef<HTMLDivElement>(null)
+  const [reserva, setReserva] = useState<{ idExamen: number; alto: number; anchoExtra: number }>()
+
+  function elegirFiltro(nuevo: FiltroEstado) {
+    if (nuevo !== estado && resultados.current) {
+      // Evita que el navegador recorte el scroll mientras llega la lista del nuevo filtro.
+      const contenido = resultados.current
+      setReserva({
+        idExamen,
+        alto: contenido.getBoundingClientRect().height,
+        anchoExtra: contenido.scrollWidth - contenido.clientWidth,
+      })
+    }
+    cambiarEstado(nuevo)
+  }
+
+  const espacio = cargando && !vistaPrevia && reserva?.idExamen === idExamen ? reserva : undefined
   return (
     <section aria-labelledby="estudiantes-examen" className="rounded-xl border border-[#D8E3F5] bg-white p-4 sm:p-5">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 md:mb-4">
@@ -58,7 +76,8 @@ export default function EstudiantesExamenSeccion({
               key={valor}
               type="button"
               aria-pressed={estado === valor}
-              onClick={() => cambiarEstado(valor)}
+              aria-controls="estudiantes-examen-resultados"
+              onClick={() => elegirFiltro(valor)}
               className={`flex-1 rounded-md px-1 py-1.5 text-xs font-semibold sm:whitespace-nowrap sm:px-3 ${
                 estado === valor ? 'bg-white text-[#011140] shadow-sm' : 'text-[#627A9B] hover:text-[#011140]'
               }`}
@@ -75,7 +94,8 @@ export default function EstudiantesExamenSeccion({
             key={valor}
             type="button"
             aria-pressed={estado === valor}
-            onClick={() => cambiarEstado(valor)}
+            aria-controls="estudiantes-examen-resultados"
+            onClick={() => elegirFiltro(valor)}
             className={`min-w-0 whitespace-nowrap rounded-md px-1 py-1.5 text-[10px] font-semibold ${estado === valor ? 'bg-white text-[#011140] shadow-sm' : 'text-[#627A9B]'}`}
           >
             {label}
@@ -84,36 +104,46 @@ export default function EstudiantesExamenSeccion({
         ))}
       </div>
 
-      <p aria-live="polite" className={cargando && !vistaPrevia ? 'py-10 text-center text-sm text-gray-500' : 'sr-only'}>
-        {cargando ? 'Cargando estudiantes…' : ''}
-      </p>
-      {error ? (
-        refetch ? <ErrorCarga mensaje={error} onReintentar={refetch} /> : (
-          <p role="alert" className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">{error}</p>
-        )
-      ) : !cargando && pagina && pagina.contenido.length === 0 ? (
-        <p className="py-10 text-center text-sm text-gray-500">
-          {estado === 'TODOS' ? 'No hay estudiantes asignados a este examen' : 'No hay estudiantes con este estado.'}
-        </p>
-      ) : pagina && pagina.contenido.length > 0 ? (
-        <div
-          aria-busy={cargando}
-          ref={(elemento) => { elemento?.toggleAttribute('inert', cargando) }}
-          className={cargando ? 'opacity-60 transition-opacity pointer-events-none' : 'transition-opacity'}
+      <div
+        id="estudiantes-examen-resultados"
+        ref={resultados}
+        style={{ minHeight: espacio?.alto }}
+      >
+        <p
+          aria-live="polite"
+          className={cargando && !vistaPrevia ? 'py-10 text-center text-sm text-gray-500' : 'sr-only'}
+          style={espacio?.anchoExtra ? { width: `calc(100% + ${espacio.anchoExtra}px)` } : undefined}
         >
-          <EstudiantesExamenLista idExamen={idExamen} examen={examen} datosExamen={datosExamen} estudiantes={pagina.contenido} onExito={refetch} resaltar={resaltar} accionesVigentes={!cargando} />
-          <div className="mt-3">
-            <UserPagination
-              page={pagina.pagina}
-              totalPages={pagina.totalPaginas}
-              totalRecords={pagina.totalRegistros}
-              pageSize={pagina.tamano}
-              onPageChange={setPage}
-              itemLabel="estudiantes asignados"
-            />
+          {cargando ? 'Cargando estudiantes…' : ''}
+        </p>
+        {error ? (
+          refetch ? <ErrorCarga mensaje={error} onReintentar={refetch} /> : (
+            <p role="alert" className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">{error}</p>
+          )
+        ) : !cargando && pagina && pagina.contenido.length === 0 ? (
+          <p className="py-10 text-center text-sm text-gray-500">
+            {estado === 'TODOS' ? 'No hay estudiantes asignados a este examen' : 'No hay estudiantes con este estado.'}
+          </p>
+        ) : pagina && pagina.contenido.length > 0 ? (
+          <div
+            aria-busy={cargando}
+            ref={(elemento) => { elemento?.toggleAttribute('inert', cargando) }}
+            className={cargando ? 'opacity-60 transition-opacity pointer-events-none' : 'transition-opacity'}
+          >
+            <EstudiantesExamenLista idExamen={idExamen} examen={examen} datosExamen={datosExamen} estudiantes={pagina.contenido} onExito={refetch} resaltar={resaltar} accionesVigentes={!cargando} />
+            <div className="mt-3">
+              <UserPagination
+                page={pagina.pagina}
+                totalPages={pagina.totalPaginas}
+                totalRecords={pagina.totalRegistros}
+                pageSize={pagina.tamano}
+                onPageChange={setPage}
+                itemLabel="estudiantes asignados"
+              />
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </section>
   )
 }

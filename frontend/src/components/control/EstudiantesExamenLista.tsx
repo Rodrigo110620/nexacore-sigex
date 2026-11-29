@@ -69,9 +69,14 @@ function Ver({ idExamen, estudiante }: { idExamen: number; estudiante: Estudiant
     <Link
       to={`/dashboard/control/${idExamen}/identificar?codigo=${encodeURIComponent(estudiante.codigoSis)}`}
       aria-label={`Identificar a ${estudiante.nombre} ${estudiante.apellidos}`}
-      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#D8E3F5] bg-white text-[#627A9B] shadow-sm hover:bg-[#F1F6FF] hover:text-[#0439D9] md:h-8 md:w-8 md:border-0 md:bg-transparent md:shadow-none"
+      title="Identificar estudiante"
+      className="group relative inline-flex h-10 w-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-[#D8E3F5] bg-white text-[#627A9B] shadow-sm hover:bg-[#F1F6FF] hover:text-[#0439D9] md:h-8 md:w-8 md:border-0 md:bg-transparent md:shadow-none"
     >
       <Eye size={14} className="md:h-4 md:w-4" aria-hidden="true" />
+      <span aria-hidden="true" className="text-[8px] font-semibold leading-none tracking-tight md:hidden">Identificar</span>
+      <span aria-hidden="true" className="pointer-events-none invisible absolute bottom-full right-0 z-10 hidden whitespace-nowrap rounded-md bg-[#011140] px-2 py-1 text-xs text-white md:inline-block md:group-focus-visible:visible">
+        Identificar estudiante
+      </span>
     </Link>
   )
 }
@@ -122,7 +127,7 @@ function BotonSalida({ idExamen, estudiante, onExito }: { idExamen: number; estu
 
 function Acciones({ idExamen, estudiante, onExpulsar,onReasignar, salida, onExito }: { idExamen: number; estudiante: EstudianteAsignado; onExpulsar?: () => void;onReasignar?: () => void; salida?: boolean; onExito?: () => void }) {
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex max-w-full flex-wrap items-center justify-end gap-2">
       {salida && <BotonSalida idExamen={idExamen} estudiante={estudiante} onExito={onExito} />}
       {onExpulsar && (
         <button type="button" onClick={onExpulsar} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-[#FDECEC] px-3 text-xs font-semibold text-[#B91C1C] hover:bg-red-100 md:min-h-8">
@@ -292,8 +297,8 @@ export default function EstudiantesExamenLista({ idExamen, estudiantes, examen, 
                   <p className="mt-0.5 text-[10px] text-[#627A9B]">Cód. {estudiante.codigoSis}</p>
                   <p className="mt-0.5 text-[10px] text-[#627A9B]">Aula: {nombreAulaEstudiante(estudiante, aulasExamen)}</p>
                   <SinFoto estudiante={estudiante} />
-                  <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-[#EDF1F7] pt-2">
-                    <div className="min-w-0 text-[10px]">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#EDF1F7] pt-2">
+                    <div className="min-w-0 flex-1 basis-24 text-[10px]">
                       <p className={`font-semibold ${colorCi(habilitado)}`}>CI: {estudiante.ci || '—'}</p>
                       {estudiante.carrera && <p className="mt-0.5 truncate text-[#627A9B]">{estudiante.carrera}</p>}
                     </div>
