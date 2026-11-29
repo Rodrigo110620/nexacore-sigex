@@ -17,7 +17,7 @@ import useResumenesExamenes from '../../hooks/useResumenesExamenes'
 import type { ResumenEstudiantes } from '../../services/controlExamenService'
 import type { ExamenDto } from '../../services/examenService'
 import { obtenerInicioControl, type InicioControl } from '../../services/inicioService'
-import { addMinutes, estadoDelExamen, etiquetaAulas, fechaLocal, formatFecha, horaCorta, materiaYGrupo } from '../../utils/examenFormat'
+import { addMinutes, estadoDelExamen, etiquetaAulas, fechaLocal, formatFecha, horaCorta, materiaYGrupo, textoTipoExamen } from '../../utils/examenFormat'
 import { aperturaControl } from '../../utils/tiempoExamen'
 
 type Resumenes = Record<number, ResumenEstudiantes | 'error'>
@@ -386,8 +386,12 @@ function ExamenesDeHoy({ deHoy, ahora, resumenes }: { deHoy: ExamenDto[]; ahora:
             return (
               <li key={e.idExamen} aria-label={`Examen de hoy: ${e.asignatura}`} className="py-3">
                 <Link to={`/dashboard/control/${e.idExamen}`} className="block rounded-md hover:bg-[#F8FAFF]">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="min-w-0 truncate text-sm font-semibold text-[#011140]">{materiaYGrupo(e)}</p>
+                  {/* La materia en una línea y, debajo, grupo y tipo: el tipo de examen no queda cortado con «…». */}
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 text-sm font-semibold text-[#011140]" title={materiaYGrupo(e)}>
+                      <span className="block truncate">{e.asignatura}</span>
+                      {(e.grupo || e.tipo) && <span className="block text-[11px] font-semibold text-[#0439D9]">{[e.grupo, textoTipoExamen(e.tipo)].filter(Boolean).join(' · ')}</span>}
+                    </p>
                     <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${clase}`}>{etiqueta}</span>
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-2 text-xs">

@@ -14,7 +14,7 @@ import useResumenesExamenes from '../../hooks/useResumenesExamenes'
 import type { ResumenEstudiantes } from '../../services/controlExamenService'
 import type { ExamenDto } from '../../services/examenService'
 import { personalDelExamen } from '../../services/personalControlService'
-import { addMinutes, estadoDelExamen, etiquetaAulas, fechaLocal, formatFecha, horaCorta, materiaYGrupo } from '../../utils/examenFormat'
+import { addMinutes, estadoDelExamen, etiquetaAulas, fechaLocal, formatFecha, horaCorta, materiaYGrupo, textoTipoExamen } from '../../utils/examenFormat'
 import { coincide } from '../../utils/buscar'
 import { DIAS_LARGOS, TARJETA, formatoPct, porcentaje } from '../../utils/inicio'
 import { registraControl, tienePermiso } from '../../utils/permisos'
@@ -274,6 +274,7 @@ function FilaExamen({ examen, fase, resumen, accion, quien }: { examen: ExamenDt
   const ingresados = d?.ingresados ?? 0
   const estado = ESTADO[fase as keyof typeof ESTADO] ?? ESTADO.proximo
   const enCurso = fase === 'en-curso'
+  const grupoYTipo = [examen.grupo, textoTipoExamen(examen.tipo)].filter(Boolean).join(' · ')
   const chip = <span className={`inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-bold ${estado.clase}`}>{enCurso && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#16A34A]" aria-hidden="true" />}{estado.texto}</span>
   const ingreso = fase === 'proximo'
     ? <span className="text-xs font-semibold text-[#0439D9]">Abre a las {aperturaControl(examen.fecha, examen.horaInicio).hora}</span>
@@ -288,9 +289,11 @@ function FilaExamen({ examen, fase, resumen, accion, quien }: { examen: ExamenDt
     <li aria-label={`${estado.texto}: ${materiaYGrupo(examen)}`}
       className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 px-4 py-3 ${COLUMNAS} ${enCurso ? '' : 'bg-white'}`}>
       <span className="hidden xl:block">{chip}</span>
-      {/* Celular: el nombre completo (hasta dos líneas) junto al botón; el chip baja con el horario. */}
+      {/* Celular: la materia (hasta dos líneas) junto al botón y, debajo, grupo y tipo sin cortarse; el chip baja con el horario. */}
       <span className="col-start-1 row-start-1 flex min-w-0 flex-col gap-0.5 self-center xl:col-start-auto xl:row-start-auto">
-        <b className="line-clamp-2 text-sm text-[#011140] xl:line-clamp-1">{materiaYGrupo(examen)}</b>
+        <b className="line-clamp-2 text-sm text-[#011140] xl:hidden">{examen.asignatura}</b>
+        {grupoYTipo && <span className="text-[11px] font-semibold text-[#0439D9] xl:hidden">{grupoYTipo}</span>}
+        <b className="hidden text-sm text-[#011140] xl:line-clamp-1">{materiaYGrupo(examen)}</b>
         <span className="hidden xl:block"><QuienEsta examen={examen} quien={quien} /></span>
       </span>
       {/* Celular: docente y control en su propia fila, a todo el ancho (el botón no se estira). */}
@@ -301,7 +304,8 @@ function FilaExamen({ examen, fase, resumen, accion, quien }: { examen: ExamenDt
         <span className="inline-flex items-center gap-1"><MapPin size={13} aria-hidden="true" />{etiquetaAulas(examen)}</span>
       </span>
       <span className="min-w-0">{ingreso}</span>
-      <span className="justify-self-end xl:justify-self-start">{enCurso ? <CronometroExamen examen={examen} variante="compacto" /> : <span className="text-xs text-[#627A9B]">—</span>}</span>
+      {/* El «—» solo rellena la columna de la tabla (escritorio); en el celular no se muestra. */}
+      <span className="justify-self-end xl:justify-self-start">{enCurso ? <CronometroExamen examen={examen} variante="compacto" /> : <span className="hidden text-xs text-[#627A9B] xl:inline">—</span>}</span>
       <Link to={`/dashboard/control/${examen.idExamen}`} aria-label={`${accion} de ${materiaYGrupo(examen)}`}
         className={`col-start-2 row-start-1 inline-flex min-h-9 items-center self-center justify-center gap-1 justify-self-end whitespace-nowrap rounded-lg px-3 text-xs font-bold xl:col-start-auto xl:row-start-auto xl:min-h-10 xl:text-sm ${
           enCurso ? 'bg-[#0439D9] text-white hover:bg-[#0C41E1]' : 'border border-[#D8E3F5] bg-white text-[#0439D9] hover:bg-[#F1F6FF]'}`}>
