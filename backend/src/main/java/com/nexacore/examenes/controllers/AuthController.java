@@ -56,7 +56,10 @@ public class AuthController {
                 .orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("Sesión no válida"));
     }
 
-    /** Foto de perfil opcional del personal (V54). 404 si no tiene. */
+    /**
+     * Foto de perfil opcional del personal (V54). Sin foto responde 204: no es un error (se muestran las iniciales) y
+     * así el navegador no registra un 404 en cada pantalla.
+     */
     @GetMapping("/me/foto")
     public ResponseEntity<byte[]> miFoto(Authentication authentication) {
         return usuarioFotoService.obtener(yo(authentication))
@@ -65,7 +68,7 @@ public class AuthController {
                         .cacheControl(org.springframework.http.CacheControl.noStore())
                         .header("X-Content-Type-Options", "nosniff")
                         .body(f.contenido()))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /** Sube o cambia su foto de perfil (hasta 150 KB, JPEG/PNG/WebP). */

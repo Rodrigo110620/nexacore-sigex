@@ -141,6 +141,12 @@ export async function actualizarExamen(
   return data
 }
 
+/** Solo el tipo de examen; también en un examen ya finalizado (los de antes del tipo quedan «Sin especificar»). */
+export async function cambiarTipoExamen(idExamen: number, idParalelo: number, tipo: TipoExamen): Promise<ExamenDto> {
+  const { data } = await api.put<ExamenDto>(`/examenes/${idExamen}/${idParalelo}/tipo`, { tipo })
+  return data
+}
+
 export async function cancelarExamen(idExamen: number, idParalelo: number): Promise<void> {
   await api.delete(`/examenes/${idExamen}/${idParalelo}`)
 }

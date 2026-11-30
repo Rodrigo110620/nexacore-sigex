@@ -66,7 +66,7 @@ describe('Configuración → Roles y permisos', () => {
     const form = screen.getByRole('region', { name: 'Nuevo rol' })
     expect(within(form).queryByText('Gestionar los usuarios del personal')).not.toBeInTheDocument()
     fireEvent.change(within(form).getByLabelText(/Nombre del rol/), { target: { value: 'supervisor' } })
-    fireEvent.change(within(form).getByLabelText('Descripción'), { target: { value: 'Supervisa el control de ingreso' } })
+    fireEvent.change(within(form).getByLabelText(/^Descripción/), { target: { value: 'Supervisa el control de ingreso' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Registrar Rol' }))
     expect(within(form).getByRole('alert')).toHaveTextContent('Elige al menos un permiso')
     fireEvent.click(within(form).getByLabelText('Registrar ingresos e incidencias en cualquier examen'))
@@ -111,7 +111,7 @@ describe('permisos en el frontend', () => {
     fireEvent.click(within(sugeridas).getByRole('button', { name: /Auxiliar de control/ }))
     // El nombre que escribió se mantiene; la descripción vacía se completa.
     expect(within(form).getByLabelText(/Nombre del rol/)).toHaveValue('AUX')
-    expect(within(form).getByLabelText('Descripción')).toHaveValue('Apoya al control de ingreso en la puerta del aula')
+    expect(within(form).getByLabelText(/^Descripción/)).toHaveValue('Apoya al control de ingreso en la puerta del aula')
     expect(within(form).getByLabelText('Registrar ingresos e incidencias en cualquier examen')).toBeChecked()
     expect(within(form).getByLabelText('Ver todos los exámenes')).toBeChecked()
     expect(within(form).queryByRole('list', { name: 'Permisos que faltan' })).not.toBeInTheDocument()

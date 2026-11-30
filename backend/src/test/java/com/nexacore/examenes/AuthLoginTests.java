@@ -107,6 +107,20 @@ class AuthLoginTests {
     }
 
     @Test
+    @DisplayName("Sin foto de perfil, /auth/me/foto responde 204 (no es un error; se muestran las iniciales)")
+    void sinFotoDePerfilResponde204() throws Exception {
+        String respuesta = mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpoLogin(EMAIL, PASSWORD)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = new com.fasterxml.jackson.databind.ObjectMapper().readTree(respuesta).get("token").asText();
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/auth/me/foto")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     @DisplayName("B4: login correcto devuelve 200 con token, nombre y roles")
     void loginCorrectoDevuelveToken() throws Exception {
         mockMvc.perform(post("/auth/login")
