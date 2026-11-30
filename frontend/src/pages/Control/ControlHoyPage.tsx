@@ -6,6 +6,7 @@ import MobileBottomNav from '../../components/navigation/MobileBottomNav'
 import CronometroExamen from '../../components/examenes/CronometroExamen'
 import { BarraDegradado } from '../../components/inicio/Graficas'
 import ErrorCarga from '../../components/ui/ErrorCarga'
+import SinExamenesGuardados from '../../components/control/SinExamenesGuardados'
 import TablePagination from '../../components/users/TablePagination'
 import FiltroSelect from '../../components/ui/FiltroSelect'
 import { useAuth } from '../../context/AuthContext'
@@ -31,7 +32,7 @@ export default function ControlHoyPage() {
   const auth = useAuth()
   const registra = registraControl(auth)
   const verAgenda = tienePermiso(auth, 'EXAMENES_GESTIONAR_TODOS', 'EXAMENES_GESTIONAR_PROPIOS')
-  const { examenes, error, ahora, recargar } = usePanelControl()
+  const { examenes, error, sinConexion, ahora, recargar } = usePanelControl()
   // null = automático: plegados si hay algo pendiente hoy; abiertos si ya terminaron todos (no queda la pantalla vacía).
   const [verTerminados, setVerTerminados] = useState<boolean | null>(null)
 
@@ -98,7 +99,8 @@ export default function ControlHoyPage() {
           {verAgenda && <Link to="/dashboard/examenes" className="hidden pb-3 text-sm font-semibold text-[#0439D9] hover:underline sm:block">Ver todos los exámenes →</Link>}
         </div>
 
-        {error ? <ErrorCarga mensaje={error} onReintentar={recargar} />
+        {sinConexion ? <SinExamenesGuardados onReintentar={recargar} />
+          : error ? <ErrorCarga mensaje={error} onReintentar={recargar} />
           : !examenes ? <p role="status" className="py-10 text-center text-sm text-[#627A9B]">Cargando los exámenes…</p>
           : enHistorial ? (
             pasados.length === 0 ? (
