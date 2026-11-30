@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 public class MateriaCatalogoService {
 
     static final int MAX_FILAS = 2000;
-    private static final Pattern SIGLA = Pattern.compile("[A-Z0-9][A-Z0-9-]{1,14}");
+    private static final Pattern SIGLA = Pattern.compile("[A-Z0-9][A-Z0-9]*(?:-[A-Z0-9]+)?");
     private static final Pattern NOMBRE = Pattern.compile("[\\p{L}0-9 ().,-]{3,100}");
 
     private final MateriaRepository materiaRepository;
@@ -262,7 +262,7 @@ public class MateriaCatalogoService {
     static String sigla(String valor) {
         String s = valor == null ? "" : valor.strip().toUpperCase(Locale.ROOT).replaceAll("\\s+", "");
         if (s.isEmpty()) throw new IllegalArgumentException("La sigla es obligatoria");
-        if (!SIGLA.matcher(s).matches()) {
+        if (s.length() > 15 || !SIGLA.matcher(s).matches() || tieneRepeticionExcesiva(s)) {
             throw new IllegalArgumentException("La sigla «" + valor.strip() + "» no es válida: usa de 2 a 15 letras, números o guiones (p. ej. 2010017 o INF-112)");
         }
         return s;
@@ -271,10 +271,26 @@ public class MateriaCatalogoService {
     static String nombre(String valor) {
         String n = valor == null ? "" : valor.strip().replaceAll("\\s+", " ");
         if (n.isEmpty()) throw new IllegalArgumentException("El nombre es obligatorio");
-        if (!NOMBRE.matcher(n).matches() || n.chars().noneMatch(Character::isLetter)) {
-            throw new IllegalArgumentException("El nombre «" + n + "» no es válido: de 3 a 100 caracteres, con letras");
+        if (!esNombreValido(n)) {
+            throw new IllegalArgumentException("El nombre «" + n + "» no es válido: usa un nombre de materia reconocible, con letras y sin repeticiones ni guiones consecutivos");
         }
         return Character.toUpperCase(n.charAt(0)) + n.substring(1);
+    }
+
+    static boolean tieneRepeticionExcesiva(String texto) {
+        return texto.matches("(?iu).*(.)\\1{3,}.*");
+    }
+
+    static boolean esNombreValido(String valor) {
+        String n = valor == null ? "" : valor.strip().replaceAll("\\s+", " ");
+        if (n.isEmpty()) return false;
+        List<String> palabras = java.util.Arrays.stream(n.split("[^\\p{L}]+"))
+                .filter(p -> !p.isBlank()).toList();
+        boolean sinVocal = palabras.stream().anyMatch(p -> p.length() >= 5 && !p.matches("(?iu).*[aeiouáéíóúü].*"))
+                || (n.replaceAll("[^\\p{L}0-9]", "").length() >= 6 && !n.matches("(?iu).*[aeiouáéíóúü].*"));
+        return NOMBRE.matcher(n).matches() && n.chars().anyMatch(Character::isLetter)
+                && !tieneRepeticionExcesiva(n) && !n.contains("--")
+                && palabras.stream().anyMatch(p -> p.matches("(?iu).*[aeiouáéíóúü].*")) && !sinVocal;
     }
 
     private void exigirUnica(String sigla, String nombre, Integer excepto) {
