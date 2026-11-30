@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, CalendarClock, CalendarDays, ChevronDown, Clock3, GraduationCap, History, MapPin, Search, ShieldCheck, X } from 'lucide-react'
+import { ArrowRight, CalendarClock, CalendarDays, CalendarRange, ChevronDown, Clock3, GraduationCap, History, MapPin, Search, ShieldCheck, X } from 'lucide-react'
 import PanelLayout from '../../components/layout/PanelLayout'
 import MobileBottomNav from '../../components/navigation/MobileBottomNav'
 import CronometroExamen from '../../components/examenes/CronometroExamen'
@@ -27,6 +27,7 @@ type Resumen = ResumenEstudiantes | 'error' | undefined
  * Control = el tablero del día (Exámenes es la agenda completa). Solo los exámenes de hoy: el que está en curso
  * arriba, con cronómetro y contadores en vivo; los próximos con su hora de apertura; los terminados, plegados.
  * Sin exámenes hoy, el próximo que viene. El CONTROL y el docente «Inician control»; el ADMIN lo «Ve» (supervisa).
+ * «Próximos»: los de los días siguientes, para consultar (el CONTROL no tiene la agenda de Exámenes).
  */
 export default function ControlHoyPage() {
   const auth = useAuth()
@@ -49,11 +50,17 @@ export default function ControlHoyPage() {
   const terminados = deHoy.filter((e) => fase(e) === 'finalizado')
   const terminadosAbiertos = verTerminados ?? (enCurso.length + proximos.length === 0)
   const siguiente = unicos.find((e) => e.fecha > hoy)
-  // Historial: los exámenes de días anteriores (los que este usuario controló o supervisó), del más reciente al más antiguo.
+  // Pestañas: Hoy, Próximos (días siguientes) e Historial (días anteriores, los que este usuario controló o supervisó).
   const [parametros, setParametros] = useSearchParams()
-  const enHistorial = parametros.get('vista') === 'historial'
-  const cambiarVista = (historial: boolean) => setParametros(historial ? { vista: 'historial' } : {}, { replace: true })
+  const vista: Vista = parametros.get('vista') === 'historial' ? 'historial' : parametros.get('vista') === 'proximos' ? 'proximos' : 'hoy'
+  const enHistorial = vista === 'historial'
+  const cambiarVista = (nueva: Vista) => setParametros(nueva === 'hoy' ? {} : { vista: nueva }, { replace: true })
   const pasados = useMemo(() => unicos.filter((e) => e.fecha < hoy).reverse(), [unicos, hoy])
+  const futuros = useMemo(() => unicos.filter((e) => e.fecha > hoy), [unicos, hoy])
+  const [paginaProximos, setPaginaProximos] = useState(0)
+  const totalPaginasProximos = Math.max(1, Math.ceil(futuros.length / POR_PAGINA_HISTORIAL))
+  const paginaActualProximos = Math.min(paginaProximos, totalPaginasProximos - 1)
+  const futurosVisibles = futuros.slice(paginaActualProximos * POR_PAGINA_HISTORIAL, (paginaActualProximos + 1) * POR_PAGINA_HISTORIAL)
   const [paginaHistorial, setPaginaHistorial] = useState(0)
   // Buscador (materia, docente, aula o grupo) y fecha: el historial crece semana tras semana.
   const [buscar, setBuscar] = useState('')
@@ -72,7 +79,7 @@ export default function ControlHoyPage() {
   const gestionaTodos = tienePermiso(auth, 'EXAMENES_GESTIONAR_TODOS')
   const esDocente = !gestionaTodos && tienePermiso(auth, 'EXAMENES_GESTIONAR_PROPIOS')
   const verPersonal = gestionaTodos || esDocente
-  const personal = usePersonalDeControl(verPersonal ? (enHistorial ? pasadosVisibles : deHoy).map((e) => e.idExamen) : [])
+  const personal = usePersonalDeControl(verPersonal ? (enHistorial ? pasadosVisibles : vista === 'proximos' ? futurosVisibles : deHoy).map((e) => e.idExamen) : [])
   const quien = { docente: !esDocente, personal: verPersonal ? personal : null }
 
   return (
@@ -80,18 +87,19 @@ export default function ControlHoyPage() {
       {/* Ancho completo, como el resto de las pantallas del personal (sin columnas vacías a los lados). */}
       <div className="flex w-full flex-col gap-3 px-4 py-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:gap-4 sm:px-5 sm:pt-4 min-[960px]:pb-6">
         <div className="flex flex-wrap items-end justify-between gap-x-4 border-b border-[#D8E3F5]">
-          <div role="tablist" aria-label="Control" className="grid w-full grid-cols-2 sm:flex sm:w-auto sm:gap-2">
-            {[
-              { historial: false, texto: `Hoy · ${DIAS_LARGOS[ahora.getDay()]} ${formatFecha(hoy)}`, corto: 'Hoy', icono: CalendarDays },
-              { historial: true, texto: 'Historial', corto: 'Historial', icono: History },
-            ].map(({ historial, texto, corto, icono: Icono }) => (
-              <button key={corto} type="button" role="tab" aria-selected={enHistorial === historial} onClick={() => cambiarVista(historial)}
-                className={`-mb-px inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm font-semibold transition-colors ${
-                  enHistorial === historial ? 'border-[#0439D9] text-[#0439D9]' : 'border-transparent text-[#45628D] hover:border-[#B8CBEF] hover:text-[#011140]'}`}>
+          <div role="tablist" aria-label="Control" className="grid w-full grid-cols-3 sm:flex sm:w-auto sm:gap-2">
+            {([
+              { id: 'hoy', texto: `Hoy · ${DIAS_LARGOS[ahora.getDay()]} ${formatFecha(hoy)}`, corto: 'Hoy', icono: CalendarDays, cuenta: null },
+              { id: 'proximos', texto: 'Próximos', corto: 'Próximos', icono: CalendarRange, cuenta: futuros.length },
+              { id: 'historial', texto: 'Historial', corto: 'Historial', icono: History, cuenta: pasados.length },
+            ] as const).map(({ id, texto, corto, icono: Icono, cuenta }) => (
+              <button key={id} type="button" role="tab" aria-selected={vista === id} onClick={() => cambiarVista(id)}
+                className={`-mb-px inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-2 text-sm font-semibold transition-colors sm:px-3 ${
+                  vista === id ? 'border-[#0439D9] text-[#0439D9]' : 'border-transparent text-[#45628D] hover:border-[#B8CBEF] hover:text-[#011140]'}`}>
                 <Icono size={15} aria-hidden="true" className="shrink-0" />
                 <span className="sm:hidden">{corto}</span><span className="hidden sm:inline">{texto}</span>
-                {historial && examenes && (
-                  <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${enHistorial ? 'bg-[#0439D9] text-white' : 'bg-[#EDF2FE] text-[#45628D]'}`}>{pasados.length}</span>
+                {cuenta != null && examenes && (
+                  <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${vista === id ? 'bg-[#0439D9] text-white' : 'bg-[#EDF2FE] text-[#45628D]'}`}>{cuenta}</span>
                 )}
               </button>
             ))}
@@ -102,6 +110,39 @@ export default function ControlHoyPage() {
         {sinConexion ? <SinExamenesGuardados onReintentar={recargar} />
           : error ? <ErrorCarga mensaje={error} onReintentar={recargar} />
           : !examenes ? <p role="status" className="py-10 text-center text-sm text-[#627A9B]">Cargando los exámenes…</p>
+          : vista === 'proximos' ? (
+            futuros.length === 0 ? (
+              <section className={`${TARJETA} flex flex-col items-center gap-2 p-8 text-center`}>
+                <CalendarRange size={28} className="text-[#0439D9]" aria-hidden="true" />
+                <p className="text-base font-bold text-[#011140]">No hay exámenes en los próximos días</p>
+                <p className="text-sm text-[#627A9B]">{registra ? 'Cuando te asignen a un examen, aparecerá aquí con su fecha, hora y aula.' : 'Cuando se programe un examen, aparecerá aquí con su fecha, hora y aula.'}</p>
+              </section>
+            ) : (
+              <section aria-label="Próximos exámenes" className={`${TARJETA} overflow-hidden`}>
+                <div aria-hidden="true" className={`${COLUMNAS} hidden border-b border-[#EEF2F7] bg-[#F8FAFF] px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#627A9B] xl:grid`}>
+                  <span>Estado</span><span>Examen</span><span>Horario · Aula</span><span>Ingreso</span><span /><span />
+                </div>
+                <ul className="divide-y divide-[#EEF2F7]">
+                  {futurosVisibles.map((e, i) => (
+                    <Fragment key={e.idExamen}>
+                      {(i === 0 || futurosVisibles[i - 1].fecha !== e.fecha) && (
+                        <li className="bg-[#F8FAFC] px-4 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#627A9B]">
+                          {DIAS_LARGOS[new Date(`${e.fecha}T00:00:00`).getDay()]} {formatFecha(e.fecha)}
+                        </li>
+                      )}
+                      <FilaExamen examen={e} fase="proximo" resumen={undefined} accion={accion} quien={quien} />
+                    </Fragment>
+                  ))}
+                </ul>
+                {futuros.length > POR_PAGINA_HISTORIAL && (
+                  <div className="border-t border-[#EEF2F7] px-3 py-2">
+                    <TablePagination page={paginaActualProximos} pageSize={POR_PAGINA_HISTORIAL} totalRecords={futuros.length}
+                      totalPages={totalPaginasProximos} onPageChange={setPaginaProximos} itemLabel="próximos exámenes" compact />
+                  </div>
+                )}
+              </section>
+            )
+          )
           : enHistorial ? (
             pasados.length === 0 ? (
               <section className={`${TARJETA} flex flex-col items-center gap-2 p-8 text-center`}>
@@ -179,7 +220,7 @@ export default function ControlHoyPage() {
                 <CalendarClock size={28} className="text-[#0439D9]" aria-hidden="true" />
                 <p className="text-base font-bold text-[#011140]">Hoy no hay exámenes</p>
                 <p className="text-sm text-[#627A9B]">
-                  {siguiente ? <>El próximo es <b className="text-[#011140]">{materiaYGrupo(siguiente)}</b>, el {formatFecha(siguiente.fecha)} a las {horaCorta(siguiente.horaInicio)} ({etiquetaAulas(siguiente)}).</> : 'No hay exámenes programados.'}
+                  {siguiente ? <>El próximo es <b className="text-[#011140]">{materiaYGrupo(siguiente)}</b>, el {formatFecha(siguiente.fecha)} a las {horaCorta(siguiente.horaInicio)} ({etiquetaAulas(siguiente)}). <button type="button" onClick={() => cambiarVista('proximos')} className="font-semibold text-[#0439D9] hover:underline">Ver próximos</button></> : 'No hay exámenes programados.'}
                 </p>
               </section>
             )}
@@ -190,7 +231,7 @@ export default function ControlHoyPage() {
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-[#011140]">Ya terminaron los exámenes de hoy</p>
                   <p className="text-sm text-[#627A9B]">
-                    {siguiente ? <>El próximo es <b className="text-[#011140]">{materiaYGrupo(siguiente)}</b>, el {formatFecha(siguiente.fecha)} a las {horaCorta(siguiente.horaInicio)} ({etiquetaAulas(siguiente)}).</> : 'No hay más exámenes programados.'}
+                    {siguiente ? <>El próximo es <b className="text-[#011140]">{materiaYGrupo(siguiente)}</b>, el {formatFecha(siguiente.fecha)} a las {horaCorta(siguiente.horaInicio)} ({etiquetaAulas(siguiente)}). <button type="button" onClick={() => cambiarVista('proximos')} className="font-semibold text-[#0439D9] hover:underline">Ver próximos</button></> : 'No hay más exámenes programados.'}
                   </p>
                 </div>
               </section>
@@ -216,6 +257,8 @@ export default function ControlHoyPage() {
     </PanelLayout>
   )
 }
+
+type Vista = 'hoy' | 'proximos' | 'historial'
 
 // Lista: columnas en escritorio; en celular cada fila en dos o tres líneas (examen y botón arriba).
 const POR_PAGINA_HISTORIAL = 10
