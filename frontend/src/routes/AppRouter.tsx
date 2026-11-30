@@ -10,7 +10,7 @@ import ControlRoute from './ControlRoute'
 import IdentificacionRoute from './IdentificacionRoute'
 import EstudianteRoute from './EstudianteRoute'
 import InicioEnDesarrollo from '../components/control/InicioEnDesarrollo'
-import { tienePermiso } from '../utils/permisos'
+import { tienePermiso, type Permiso } from '../utils/permisos'
 
 // Cada página se descarga al abrirla (el JS inicial pesaba 1 MB); el service worker guarda todas para el modo sin conexión.
 const ControlHoyPage = lazy(() => import('../pages/Control/ControlHoyPage'))
@@ -70,6 +70,9 @@ function InicioRoute() {
   if (tienePermiso(auth, 'EXAMENES_GESTIONAR_PROPIOS', 'CONTROL_INGRESO_PROPIOS')) return <InicioDocentePage />
   return <InicioEnDesarrollo />
 }
+
+// Los mismos permisos con los que la API deja ver exámenes (GET /examenes).
+const PERMISOS_EXAMENES: Permiso[] = ['EXAMENES_VER_TODOS', 'EXAMENES_VER_PROPIOS', 'EXAMENES_GESTIONAR_TODOS', 'EXAMENES_GESTIONAR_PROPIOS']
 
 export default function AppRouter() {
   return (
@@ -207,21 +210,21 @@ export default function AppRouter() {
             </AdminRoute>
           }
         />
-        {/* Exámenes: ADMIN y DOCENTE pueden ver; solo ADMIN puede registrar/editar */}
+        {/* Exámenes: quien puede verlos (como en la API). Un rol extra sin esos permisos vuelve al inicio. */}
         <Route
           path="/dashboard/examenes/:idExamen/:idParalelo"
           element={
-            <ProtectedRoute>
+            <AdminRoute permisos={PERMISOS_EXAMENES}>
               <ExamenDetallePage />
-            </ProtectedRoute>
+            </AdminRoute>
           }
         />
         <Route
           path="/dashboard/examenes"
           element={
-            <ProtectedRoute>
+            <AdminRoute permisos={PERMISOS_EXAMENES}>
               <ExamenesPage />
-            </ProtectedRoute>
+            </AdminRoute>
           }
         />
         <Route
