@@ -204,8 +204,9 @@ public class EstudianteController {
     }
 
     @Operation(summary = "Listar estudiantes",
-            description = "Devuelve los estudiantes paginados con búsqueda y filtros. ADMIN y CONTROL ven a todos; el DOCENTE, "
-                    + "a los de sus paralelos y exámenes. Con idExamen (buscar a quién asociar a su examen), a todos.")
+            description = "Devuelve los estudiantes paginados con búsqueda y filtros. El ADMIN ve a todos; el DOCENTE, "
+                    + "a los de sus paralelos y exámenes (con idExamen, para asociar a su examen, a todos); el CONTROL, a los "
+                    + "asociados a los exámenes donde está asignado.")
     @PreAuthorize("@permisos.tiene(authentication, 'ESTUDIANTES_VER')")
     @GetMapping
     public ResponseEntity<PageResponse<EstudianteListResponse>> listar(
@@ -220,6 +221,10 @@ public class EstudianteController {
             @RequestParam(required = false) String cuenta,
             Authentication authentication
     ) {
+        Integer idControl = estudianteAlcance.controlParaFiltrar(authentication);
+        if (idControl != null) {
+            return ResponseEntity.ok(estudianteService.listarDelControl(page, size, search, idFacultad, idCarrera, idControl, cuenta));
+        }
         Integer idDocente = estudianteAlcance.docenteParaFiltrar(idExamen, authentication);
         return ResponseEntity.ok(
                 estudianteService.listar(page, size, search, idFacultad, idCarrera, idDocente, idMateria, idParalelo, cuenta)
@@ -244,8 +249,8 @@ public class EstudianteController {
     }
 
     @Operation(summary = "Obtener estudiante por ID",
-            description = "Devuelve un estudiante con sus carreras. ADMIN, DOCENTE y CONTROL.")
-    @PreAuthorize("@permisos.tiene(authentication, 'ESTUDIANTES_VER') and @estudianteAlcance.puedeVer(#id, authentication)")
+            description = "Devuelve un estudiante con sus carreras. ADMIN; el DOCENTE y el CONTROL, los de sus exámenes.")
+    @PreAuthorize("@permisos.tiene(authentication, 'ESTUDIANTES_VER') and @estudianteAlcance.puedeVerFicha(#id, authentication)")
     @GetMapping("/{id}")
     public ResponseEntity<EstudianteListResponse> obtenerPorId(@PathVariable Integer id, Authentication authentication) {
         return ResponseEntity.ok(estudianteService.conMaterias(estudianteService.obtenerPorId(id),

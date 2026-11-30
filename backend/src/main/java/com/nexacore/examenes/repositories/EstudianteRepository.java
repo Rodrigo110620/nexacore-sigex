@@ -214,6 +214,59 @@ default Page<Estudiante> buscarConFiltros(String search, Integer idFacultad, Int
     return buscarConFiltros(search, idFacultad, idCarrera, idDocente, null, null, null, pageable);
 }
 
+/**
+ * Estudiantes del personal de control: los asociados a los exámenes donde está asignado (examen_control), con la
+ * búsqueda y los filtros de la pantalla de Estudiantes.
+ */
+@Query(value = """
+        SELECT DISTINCT e FROM Estudiante e
+        LEFT JOIN EstudianteCarrera ec ON ec.id.idEstudiante = e.id
+        WHERE (:search IS NULL OR :search = '' OR
+               CAST(FUNCTION('translate', LOWER(e.nombre), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%') OR
+               CAST(FUNCTION('translate', LOWER(e.apellidos), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%') OR
+               CAST(FUNCTION('translate', LOWER(CONCAT(e.nombre, ' ', e.apellidos)), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%') OR
+               CAST(FUNCTION('translate', LOWER(CONCAT(e.apellidos, ' ', e.nombre)), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%') OR
+               CAST(FUNCTION('translate', LOWER(e.codigoSis), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%') OR
+               CAST(FUNCTION('translate', LOWER(e.ci), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%'))
+          AND (:idFacultad IS NULL OR ec.id.idFacultad = :idFacultad)
+          AND (:idCarrera IS NULL OR ec.id.idCarrera = :idCarrera)
+          AND EXISTS (SELECT 1 FROM AsistenciaExamen a, ExamenControl c
+                      WHERE a.id.idEstudiante = e.id AND c.id.idExamen = a.id.idExamen AND c.id.idUsuario = :idControl)
+          AND (:cuenta IS NULL OR (:cuenta = 'ACTIVADA' AND e.idUsuario IS NOT NULL) OR (:cuenta = 'SIN_ACTIVAR' AND e.idUsuario IS NULL))
+        ORDER BY e.apellidos, e.nombre
+        """,
+        countQuery = """
+        SELECT COUNT(DISTINCT e) FROM Estudiante e
+        LEFT JOIN EstudianteCarrera ec ON ec.id.idEstudiante = e.id
+        WHERE (:search IS NULL OR :search = '' OR
+               CAST(FUNCTION('translate', LOWER(e.nombre), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%') OR
+               CAST(FUNCTION('translate', LOWER(e.apellidos), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%') OR
+               CAST(FUNCTION('translate', LOWER(CONCAT(e.nombre, ' ', e.apellidos)), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%') OR
+               CAST(FUNCTION('translate', LOWER(CONCAT(e.apellidos, ' ', e.nombre)), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%') OR
+               CAST(FUNCTION('translate', LOWER(e.codigoSis), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%') OR
+               CAST(FUNCTION('translate', LOWER(e.ci), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') AS String) LIKE CONCAT('%', :search, '%'))
+          AND (:idFacultad IS NULL OR ec.id.idFacultad = :idFacultad)
+          AND (:idCarrera IS NULL OR ec.id.idCarrera = :idCarrera)
+          AND EXISTS (SELECT 1 FROM AsistenciaExamen a, ExamenControl c
+                      WHERE a.id.idEstudiante = e.id AND c.id.idExamen = a.id.idExamen AND c.id.idUsuario = :idControl)
+          AND (:cuenta IS NULL OR (:cuenta = 'ACTIVADA' AND e.idUsuario IS NOT NULL) OR (:cuenta = 'SIN_ACTIVAR' AND e.idUsuario IS NULL))
+        """)
+Page<Estudiante> buscarDelControl(
+    @Param("search") String search,
+    @Param("idFacultad") Integer idFacultad,
+    @Param("idCarrera") Integer idCarrera,
+    @Param("idControl") Integer idControl,
+    @Param("cuenta") String cuenta,
+    Pageable pageable
+);
+
+/** true si el estudiante está asociado a algún examen donde el usuario es personal de control. */
+@Query("""
+        SELECT COUNT(a) > 0 FROM AsistenciaExamen a, ExamenControl c
+        WHERE a.id.idEstudiante = :idEstudiante AND c.id.idExamen = a.id.idExamen AND c.id.idUsuario = :idControl
+        """)
+boolean esDelControl(@Param("idEstudiante") Integer idEstudiante, @Param("idControl") Integer idControl);
+
 @Query("""
         SELECT COUNT(e) > 0 FROM Estudiante e
         WHERE e.id = :idEstudiante AND e.estadoMatricula = 'MATRICULADO'
