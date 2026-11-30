@@ -52,6 +52,7 @@ import { ahoraServidorMs } from '../../services/tiempoService'
 import ResultadoModal, { type Resultado } from '../../components/ui/ResultadoModal'
 import ErrorCarga from '../../components/ui/ErrorCarga'
 import PersonalControlSeccion from '../../components/examenes/PersonalControlSeccion'
+import PonerTipoExamen from '../../components/examenes/PonerTipoExamen'
 
 const PARTICULAR_PALETTES = [
   'border-[#BFDBFE] bg-[#EAF2FF] text-[#2563EB]',
@@ -404,6 +405,9 @@ export default function ExamenDetallePage() {
                   </button>
                 </div>
               </div>
+
+              {/* Exámenes de antes del tipo (V69): se les pone aunque hayan finalizado. */}
+              {puedeEditar && !cancelado && !examen.tipo && <PonerTipoExamen examen={examen} onActualizado={setExamen} />}
 
               {tab === 'normas' ? (
                 <div className="flex flex-col gap-4">

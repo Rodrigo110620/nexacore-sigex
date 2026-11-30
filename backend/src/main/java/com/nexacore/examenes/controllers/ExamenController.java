@@ -81,6 +81,17 @@ public class ExamenController {
         return ResponseEntity.ok(examenService.actualizar(idExamen, idParalelo, request));
     }
 
+    @Operation(summary = "Poner o cambiar el tipo de examen",
+            description = "Solo el tipo (primer parcial, examen final…), también en un examen ya finalizado: los registrados "
+                    + "antes de que existiera el tipo quedan «Sin especificar». Valida que el grupo tenga uno de cada tipo y en "
+                    + "orden. ADMIN, o el DOCENTE del examen.")
+    @PreAuthorize("@examenAccesoService.puedeEditar(#idExamen, authentication)")
+    @PutMapping("/{idExamen}/{idParalelo}/tipo")
+    public ResponseEntity<ExamenResponse> cambiarTipo(@PathVariable Integer idExamen, @PathVariable Integer idParalelo,
+                                                      @Valid @RequestBody com.nexacore.examenes.dto.CambiarTipoExamenRequest request) {
+        return ResponseEntity.ok(examenService.cambiarTipo(idExamen, idParalelo, request.tipo()));
+    }
+
     @Operation(summary = "Reprogramar un examen finalizado",
             description = "Para repetirlo en otra fecha: la sesión que terminó queda en el historial con el resultado "
                     + "de cada estudiante y todos vuelven a \"no ingresado\". ADMIN, o el DOCENTE del examen.")
