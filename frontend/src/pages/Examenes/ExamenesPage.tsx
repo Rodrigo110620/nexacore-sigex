@@ -107,6 +107,8 @@ export default function ExamenesPage() {
   const [error, setError] = useState('')
   // Sin servidor: hora de la copia guardada que se está mostrando (solo consulta). null = datos en vivo.
   const [copiaDe, setCopiaDe] = useState<number | null>(null)
+  // Lo mismo, pero al instante (sin esperar al render), para el aviso de reconexión.
+  const mostrandoCopia = useRef(false)
 
   // Periodo académico: por defecto, el activo; los anteriores quedan como historial.
   const [periodos, setPeriodos] = useState<PeriodoDto[]>([])
@@ -125,6 +127,7 @@ export default function ExamenesPage() {
       const lista = await listarExamenes(idPeriodo)
       if (carga !== ultimaCarga.current) return
       setExamenes(lista)
+      mostrandoCopia.current = false
       setCopiaDe(null)
       guardarAgendaExamenes(idPeriodo, lista)
     } catch {
@@ -133,6 +136,7 @@ export default function ExamenesPage() {
       const guardada = servidorSinRespuesta() ? agendaExamenesGuardada(idPeriodo) : null
       if (guardada) {
         setExamenes(guardada.examenes)
+        mostrandoCopia.current = true
         setCopiaDe(guardada.guardadoEn)
       } else {
         setError('No se pudo cargar la lista de exámenes.')
@@ -142,17 +146,19 @@ export default function ExamenesPage() {
     }
   }, [idPeriodo])
 
-  // Mostrando la copia guardada: al volver la conexión se carga sola la lista en vivo.
+  // Mostrando la copia guardada: al volver la conexión se carga sola la lista en vivo. Se escucha desde que se
+  // abre la pantalla (no recién después de mostrar la copia), así no se pierde una reconexión inmediata.
+  const recargar = useRef(load)
+  useEffect(() => { recargar.current = load }, [load])
   useEffect(() => {
-    if (copiaDe == null) return
-    const alVolver = () => { if (!servidorSinRespuesta()) void load({ silencioso: true }) }
+    const alVolver = () => { if (mostrandoCopia.current && !servidorSinRespuesta()) void recargar.current({ silencioso: true }) }
     window.addEventListener(eventoEstadoConexion, alVolver)
     window.addEventListener('online', alVolver)
     return () => {
       window.removeEventListener(eventoEstadoConexion, alVolver)
       window.removeEventListener('online', alVolver)
     }
-  }, [copiaDe, load])
+  }, [])
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
