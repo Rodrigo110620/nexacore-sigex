@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import PuntoVivo from '../../components/ui/PuntoVivo'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Ban, BookCheck, CalendarDays, Clock, Eye, History, LoaderCircle, MapPin, Plus, Search } from 'lucide-react'
+import { Ban, BookCheck, CalendarDays, Clock, CloudOff, Eye, History, LoaderCircle, MapPin, Plus, Search } from 'lucide-react'
 import PanelLayout from '../../components/layout/PanelLayout'
 import MobileBottomNav from '../../components/navigation/MobileBottomNav'
 import RegisterExamenModal from '../../components/examenes/RegisterExamenModal'
@@ -22,6 +22,8 @@ import ErrorCarga from '../../components/ui/ErrorCarga'
 import CuentaRegresiva from '../../components/ui/CuentaRegresiva'
 import FiltroSelect from '../../components/ui/FiltroSelect'
 import { contiene } from '../../utils/textoBusqueda'
+import { agendaExamenesGuardada, guardarAgendaExamenes } from '../../services/controlOfflineService'
+import { eventoEstadoConexion, servidorSinRespuesta } from '../../services/estadoConexion'
 
 const PAGE_SIZE = 5
 
@@ -103,6 +105,8 @@ export default function ExamenesPage() {
   const [examenes, setExamenes] = useState<ExamenDto[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // Sin servidor: hora de la copia guardada que se está mostrando (solo consulta). null = datos en vivo.
+  const [copiaDe, setCopiaDe] = useState<number | null>(null)
 
   // Periodo académico: por defecto, el activo; los anteriores quedan como historial.
   const [periodos, setPeriodos] = useState<PeriodoDto[]>([])
@@ -115,13 +119,35 @@ export default function ExamenesPage() {
     if (!opciones?.silencioso) setLoading(true)
     setError('')
     try {
-      setExamenes(await listarExamenes(idPeriodo))
+      const lista = await listarExamenes(idPeriodo)
+      setExamenes(lista)
+      setCopiaDe(null)
+      guardarAgendaExamenes(idPeriodo, lista)
     } catch {
-      setError('No se pudo cargar la lista de exámenes.')
+      // Sin servidor se muestra la última lista cargada en este dispositivo, solo para consultar.
+      const guardada = servidorSinRespuesta() ? agendaExamenesGuardada(idPeriodo) : null
+      if (guardada) {
+        setExamenes(guardada.examenes)
+        setCopiaDe(guardada.guardadoEn)
+      } else {
+        setError('No se pudo cargar la lista de exámenes.')
+      }
     } finally {
       setLoading(false)
     }
   }, [idPeriodo])
+
+  // Mostrando la copia guardada: al volver la conexión se carga sola la lista en vivo.
+  useEffect(() => {
+    if (copiaDe == null) return
+    const alVolver = () => { if (!servidorSinRespuesta()) void load({ silencioso: true }) }
+    window.addEventListener(eventoEstadoConexion, alVolver)
+    window.addEventListener('online', alVolver)
+    return () => {
+      window.removeEventListener(eventoEstadoConexion, alVolver)
+      window.removeEventListener('online', alVolver)
+    }
+  }, [copiaDe, load])
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -273,7 +299,9 @@ export default function ExamenesPage() {
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(true)}
-                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0439D9] text-sm font-semibold text-white shadow-sm hover:bg-[#0c41e1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0439D9] focus-visible:ring-offset-2 min-[960px]:hidden"
+                    disabled={copiaDe != null}
+                    title={copiaDe != null ? 'Requiere conexión con el servidor' : undefined}
+                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0439D9] text-sm font-semibold text-white shadow-sm hover:bg-[#0c41e1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0439D9] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 min-[960px]:hidden"
                   >
                     <Plus size={18} aria-hidden="true" />
                     Registrar Examen
@@ -320,7 +348,9 @@ export default function ExamenesPage() {
                     <button
                       type="button"
                       onClick={() => setIsModalOpen(true)}
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-[#0439D9] px-4 text-sm font-semibold text-white hover:bg-[#0c41e1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0439D9] focus-visible:ring-offset-2"
+                      disabled={copiaDe != null}
+                      title={copiaDe != null ? 'Requiere conexión con el servidor' : undefined}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-[#0439D9] px-4 text-sm font-semibold text-white hover:bg-[#0c41e1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0439D9] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Plus size={16} aria-hidden="true" />
                       <span className="truncate">Registrar Examen</span>
@@ -364,6 +394,23 @@ export default function ExamenesPage() {
 
             {error && (
               <ErrorCarga className="mb-4" mensaje={error} onReintentar={() => void load()} />
+            )}
+
+            {copiaDe != null && (
+              <div role="status" className="mb-4 flex flex-col gap-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-sm text-[#92400E] sm:flex-row sm:items-center">
+                <span className="flex flex-1 items-start gap-2">
+                  <CloudOff size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    <strong>Sin conexión:</strong> mostrando los exámenes guardados en este dispositivo
+                    {' '}el {formatFecha(fechaLocal(new Date(copiaDe)))} a las {new Date(copiaDe).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}.
+                    {' '}Solo para consultar: registrar o editar requiere conexión.
+                  </span>
+                </span>
+                <button type="button" onClick={() => void load()}
+                  className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-[#FCD34D] bg-white px-4 text-sm font-semibold text-[#92400E] hover:bg-[#FEF3C7]">
+                  Reintentar
+                </button>
+              </div>
             )}
 
             {vista === 'activos' && !loading && enCursoAhora.length > 0 && (
