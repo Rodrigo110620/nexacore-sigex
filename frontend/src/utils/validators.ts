@@ -83,6 +83,21 @@ export function nombreSinSentido(valor: string): string {
   return ''
 }
 
+/**
+ * Descripción escrita al azar (p. ej. «sfdsdf», «qwerty»): las mismas reglas que nombreSinSentido, palabra por palabra,
+ * pero acepta siglas en mayúsculas (QR, PDF, SIS) y palabras con números (LAB-2, 1er), comunes en una descripción.
+ * Devuelve el mensaje completo, o '' si la descripción está bien.
+ */
+export function descripcionSinSentido(valor: string): string {
+  for (const cruda of valor.trim().split(/\s+/)) {
+    const palabra = cruda.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, '')
+    if (!palabra || /\d/.test(palabra) || /^\p{Lu}{2,6}$/u.test(palabra)) continue
+    const motivo = nombreSinSentido(palabra)
+    if (motivo) return `«${palabra}» no parece una palabra: ${motivo.replace(/^cada palabra debe tener/, 'debe tener').replace(/^no parece un nombre real/, 'parece escrita al azar')}.`
+  }
+  return ''
+}
+
 function validateNombrePersona(
   value: string,
   etiqueta: 'nombre' | 'apellidos',

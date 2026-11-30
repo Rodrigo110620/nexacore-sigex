@@ -10,7 +10,7 @@ import PeriodosAcademicos from '../../components/configuracion/PeriodosAcademico
 import MateriasCarreras from '../../components/configuracion/MateriasCarreras'
 import HistorialOperaciones from '../../components/configuracion/HistorialOperaciones'
 import { useAuth } from '../../context/AuthContext'
-import { esMismaLetraRepetida, nombreSinSentido } from '../../utils/validators'
+import { descripcionSinSentido, esMismaLetraRepetida } from '../../utils/validators'
 import {
   actualizarRol, crearRolConPermisos, eliminarRol, listarPermisos, listarRolesConPermisos,
   type PermisoCatalogo, type RolConPermisos,
@@ -101,9 +101,9 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
     } else if (esMismaLetraRepetida(descLimpia)) {
       setErrorDescripcion('La descripción no puede ser un mismo carácter repetido.')
       hayError = true
-    } else if (nombreSinSentido(descLimpia)) {
-      // Esto detecta "sfdsdf", "qwerty", etc.
-      setErrorDescripcion(`La descripción ${nombreSinSentido(descLimpia)}.`)
+    } else if (descripcionSinSentido(descLimpia)) {
+      // Texto al azar («sfdsdf», «qwerty»); acepta siglas como QR o PDF y palabras con números.
+      setErrorDescripcion(descripcionSinSentido(descLimpia))
       hayError = true
     }
 
@@ -158,6 +158,7 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
           <label className="text-xs font-semibold text-[#011140]">
             Nombre del rol <b className="text-red-500">*</b>
             <input value={nombre} disabled={!!rol} maxLength={30} placeholder="Ej.: AUXILIAR"
+              aria-invalid={errorNombre ? true : undefined} aria-describedby={errorNombre ? 'rol-nombre-error' : undefined}
               onChange={(e) => { setNombre(e.target.value.toUpperCase().replace(/[^A-Z_]/g, '')); setErrorNombre('') }}
               className={`mt-1 h-10 w-full rounded-md border bg-white px-3 text-[13px] font-normal text-[#011140] outline-none uppercase disabled:bg-[#F1F5F9] ${
                 errorNombre ? 'border-red-400 focus:ring-2 focus:ring-red-200' : 'border-[#C9D7EC] focus:border-[#0439D9] focus:ring-2 focus:ring-[#DCE7FF]'
@@ -165,7 +166,7 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
           </label>
           {/* BUG-I01: Contador y Error a la izquierda */}
           <div className="mt-1 flex items-center justify-between">
-            <span className="text-[11px] text-[#B91C1C]">{errorNombre}</span>
+            <span id="rol-nombre-error" className="text-[11px] text-[#B91C1C]">{errorNombre}</span>
             <span className="text-[10px] text-gray-500">{nombre.length}/30</span>
           </div>
         </div>
@@ -173,8 +174,9 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
         {/* CAMPO: DESCRIPCIÓN */}
         <div className="flex flex-col">
           <label className="text-xs font-semibold text-[#011140]">
-            Descripción
+            Descripción <b className="text-red-500">*</b>
             <input value={descripcion} maxLength={200} placeholder="Ej.: apoya al control en la puerta del aula"
+              aria-invalid={errorDescripcion ? true : undefined} aria-describedby={errorDescripcion ? 'rol-descripcion-error' : undefined}
               onChange={(e) => { setDescripcion(e.target.value); setErrorDescripcion('') }}
               className={`mt-1 h-10 w-full rounded-md border bg-white px-3 text-[13px] font-normal text-[#011140] outline-none ${
                 errorDescripcion ? 'border-red-400 focus:ring-2 focus:ring-red-200' : 'border-[#C9D7EC] focus:border-[#0439D9] focus:ring-2 focus:ring-[#DCE7FF]'
@@ -182,7 +184,7 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
           </label>
           {/* BUG-I02 / BUG-I03: Contador y Error a la izquierda */}
           <div className="mt-1 flex items-center justify-between">
-            <span className="text-[11px] text-[#B91C1C]">{errorDescripcion}</span>
+            <span id="rol-descripcion-error" className="text-[11px] text-[#B91C1C]">{errorDescripcion}</span>
             <span className="text-[10px] text-gray-500">{descripcion.length}/200</span>
           </div>
         </div>
