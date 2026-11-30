@@ -9,7 +9,7 @@ import AdminRoute from './AdminRoute'
 import ControlRoute from './ControlRoute'
 import IdentificacionRoute from './IdentificacionRoute'
 import EstudianteRoute from './EstudianteRoute'
-import InicioEnDesarrollo from '../components/control/InicioEnDesarrollo'
+import InicioGeneral from '../components/inicio/InicioGeneral'
 import { tienePermiso, type Permiso } from '../utils/permisos'
 
 // Cada página se descarga al abrirla (el JS inicial pesaba 1 MB); el service worker guarda todas para el modo sin conexión.
@@ -68,7 +68,7 @@ function InicioRoute() {
   // Rol extra: según su tarea principal (controlar todos los exámenes o los propios como docente).
   if (tienePermiso(auth, 'CONTROL_INGRESO_TODOS')) return <ControlInicioPage />
   if (tienePermiso(auth, 'EXAMENES_GESTIONAR_PROPIOS', 'CONTROL_INGRESO_PROPIOS')) return <InicioDocentePage />
-  return <InicioEnDesarrollo />
+  return <InicioGeneral />
 }
 
 // Los mismos permisos con los que la API deja ver exámenes (GET /examenes).
