@@ -85,3 +85,15 @@ describe('acciones de la página Estudiantes según el rol', () => {
     expect(pestanas).toBeInTheDocument()
   })
 })
+
+describe('el CONTROL ve solo a los estudiantes de sus exámenes', () => {
+  it('se le avisa que la lista son los estudiantes de los exámenes donde está asignado', () => {
+    pagina(['CONTROL'])
+    expect(screen.getByRole('note')).toHaveTextContent('Ves a los estudiantes de los exámenes donde estás asignado como personal de control.')
+  })
+
+  it('al ADMIN y al DOCENTE no se les muestra ese aviso', () => {
+    pagina(['ADMIN'])
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+})

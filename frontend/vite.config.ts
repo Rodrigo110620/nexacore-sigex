@@ -14,7 +14,7 @@ function serviceWorkerSigex(): Plugin {
         // El detector de rostro y los mapas no hacen falta para trabajar sin conexión.
         .filter((f) => !f.endsWith('.map') && !/mediapipe|wasm/i.test(f))
         .map((f) => `/${f}`)
-      const publicos = ['/favicon.png', '/favicon.ico', '/logo_app.png', '/logo_app_sidebar.png', '/apple-touch-icon.png']
+      const publicos = ['/favicon.png', '/favicon.ico', '/logo_app.webp', '/apple-touch-icon.png']
       const plantilla = readFileSync(resolve(__dirname, 'src/pwa/sw-plantilla.js'), 'utf8')
       const version = Date.now().toString(36)
       this.emitFile({

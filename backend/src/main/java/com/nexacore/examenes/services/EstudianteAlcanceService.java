@@ -11,9 +11,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 /**
- * Qué estudiantes puede ver el usuario. El ADMIN, el CONTROL y los roles extra con ESTUDIANTES_VER ven a
- * todos; el DOCENTE (que solo ve sus exámenes) ve a los inscritos en sus paralelos o asociados a sus
- * exámenes. Para asociar estudiantes a uno de sus exámenes sí busca entre todos.
+ * Qué estudiantes puede ver el usuario. El ADMIN y los roles extra con ESTUDIANTES_VER ven a todos; el DOCENTE
+ * (que solo ve sus exámenes) ve a los inscritos en sus paralelos o asociados a sus exámenes, y para asociar
+ * estudiantes a uno de sus exámenes busca entre todos. El CONTROL, en la lista y la ficha, solo a los asociados a
+ * los exámenes donde está asignado; la foto la ve de cualquiera, porque en la puerta identifica también a quien
+ * se presenta a un examen que no le corresponde.
  */
 @Service("estudianteAlcance")
 public class EstudianteAlcanceService {
@@ -44,7 +46,19 @@ public class EstudianteAlcanceService {
         return idUsuario(authentication);
     }
 
-    /** Ver la ficha o la foto de un estudiante. */
+    /** Personal de control por el que hay que filtrar la lista, o null si no es solo control. */
+    public Integer controlParaFiltrar(Authentication authentication) {
+        return SesionActual.esSoloControl() ? idUsuario(authentication) : null;
+    }
+
+    /** Ver la ficha de un estudiante: como {@link #puedeVer}, y el CONTROL solo de los de sus exámenes. */
+    public boolean puedeVerFicha(Integer idEstudiante, Authentication authentication) {
+        if (!SesionActual.esSoloControl()) return puedeVer(idEstudiante, authentication);
+        Integer idControl = idUsuario(authentication);
+        return idEstudiante != null && idControl != null && estudianteRepository.esDelControl(idEstudiante, idControl);
+    }
+
+    /** Ver la foto de un estudiante (y, para el DOCENTE, también su ficha). */
     public boolean puedeVer(Integer idEstudiante, Authentication authentication) {
         if (!SesionActual.esSoloDocente()) return true;
         Integer idDocente = idUsuario(authentication);

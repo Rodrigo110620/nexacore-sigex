@@ -85,3 +85,41 @@ it('el historial guarda los exámenes de días anteriores, con buscador y fecha'
   fireEvent.change(screen.getByLabelText('Buscar en el historial'), { target: { value: 'nada' } })
   expect(screen.getByText('Sin resultados para los filtros aplicados.')).toBeInTheDocument()
 })
+
+it('«Próximos» muestra los exámenes de los días siguientes, por día, para consultar', () => {
+  panel.examenes = [
+    ex(1, 'Base de Datos I', '2026-11-10', '09:30:00'), // hoy: no va en Próximos
+    ex(7, 'Física', '2026-11-12', '08:00:00'),
+    { ...ex(8, 'Química', '2026-11-12', '14:00:00'), tipo: 'FINAL' } as ExamenDto,
+    ex(9, 'Redes', '2026-11-14', '10:00:00'),
+    ex(5, 'Álgebra', '2026-11-07', '08:00:00'), // pasado: no va en Próximos
+  ]
+  montar()
+  const pestana = screen.getByRole('tab', { name: /Próximos/ })
+  expect(pestana).toHaveTextContent('3')
+  fireEvent.click(pestana)
+  const lista = screen.getByRole('region', { name: 'Próximos exámenes' })
+  expect(within(lista).getByText('Física · G1')).toBeInTheDocument()
+  expect(within(lista).getAllByText(/Examen final/).length).toBeGreaterThan(0)
+  expect(within(lista).getByText('Redes · G1')).toBeInTheDocument()
+  expect(within(lista).queryByText('Base de Datos I · G1')).not.toBeInTheDocument()
+  expect(within(lista).queryByText('Álgebra · G1')).not.toBeInTheDocument()
+  // Un encabezado por día.
+  expect(within(lista).getAllByText(/12\/11\/2026/)).toHaveLength(1)
+  expect(within(lista).getByText(/14\/11\/2026/)).toBeInTheDocument()
+})
+
+it('sin exámenes hoy, el aviso del próximo lleva a la pestaña «Próximos»', () => {
+  panel.examenes = [ex(4, 'Física', '2026-11-12', '08:00:00')]
+  montar()
+  fireEvent.click(screen.getByRole('button', { name: 'Ver próximos' }))
+  expect(screen.getByRole('tab', { name: /Próximos/ })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('region', { name: 'Próximos exámenes' })).toBeInTheDocument()
+})
+
+it('sin exámenes en los próximos días lo dice', () => {
+  panel.examenes = [ex(1, 'Base de Datos I', '2026-11-10', '09:30:00')]
+  montar()
+  fireEvent.click(screen.getByRole('tab', { name: /Próximos/ }))
+  expect(screen.getByText('No hay exámenes en los próximos días')).toBeInTheDocument()
+})

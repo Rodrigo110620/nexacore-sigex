@@ -11,7 +11,7 @@ export default function Header({ onIniciarSesion }: HeaderProps) {
     <>
     <header className="flex items-center justify-between gap-2 border-b border-gray-100 bg-white px-3 py-2 shadow-sm shadow-[#92aad2] sm:px-6 sm:py-1.5">
       <div className="min-w-0 flex flex-col items-start">
-        <img src="/logo_app.png" alt="NexaCore" className="h-8" />
+        <img src="/logo_app.webp" alt="NexaCore" className="h-8" />
         <p className="hidden px-2 text-[0.65rem] font-semibold text-gray-600 sm:block">
           SISTEMA DE CONTROL & INGRESO A EXÁMENES
         </p>
