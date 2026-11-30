@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PuntoVivo from '../../components/ui/PuntoVivo'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Ban, BookCheck, CalendarDays, Clock, CloudOff, Eye, History, LoaderCircle, MapPin, Plus, Search } from 'lucide-react'
@@ -115,15 +115,20 @@ export default function ExamenesPage() {
     listarPeriodos().then(setPeriodos).catch(() => undefined)
   }, [])
 
+  // Si dos cargas se cruzan (en vivo, reconexión, reintentar), solo cuenta la más reciente.
+  const ultimaCarga = useRef(0)
   const load = useCallback(async (opciones?: { silencioso?: boolean }) => {
+    const carga = ++ultimaCarga.current
     if (!opciones?.silencioso) setLoading(true)
     setError('')
     try {
       const lista = await listarExamenes(idPeriodo)
+      if (carga !== ultimaCarga.current) return
       setExamenes(lista)
       setCopiaDe(null)
       guardarAgendaExamenes(idPeriodo, lista)
     } catch {
+      if (carga !== ultimaCarga.current) return
       // Sin servidor se muestra la última lista cargada en este dispositivo, solo para consultar.
       const guardada = servidorSinRespuesta() ? agendaExamenesGuardada(idPeriodo) : null
       if (guardada) {
@@ -133,7 +138,7 @@ export default function ExamenesPage() {
         setError('No se pudo cargar la lista de exámenes.')
       }
     } finally {
-      setLoading(false)
+      if (carga === ultimaCarga.current) setLoading(false)
     }
   }, [idPeriodo])
 

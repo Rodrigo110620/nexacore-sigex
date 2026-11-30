@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ExamenesPage from '../pages/Examenes/ExamenesPage'
@@ -13,6 +13,8 @@ vi.mock('../services/api', () => {
   return { default: { get: pendiente, post: pendiente, put: pendiente, patch: pendiente, delete: pendiente,
     defaults: { headers: { common: {} } }, interceptors: { request: { use: () => 0 }, response: { use: () => 0 } } } }
 })
+// Sin la conexión en vivo: sus recargas al reconectar se cruzarían con las de la prueba.
+vi.mock('../hooks/useEnVivo', () => ({ default: () => undefined }))
 vi.mock('../services/examenService', async (original) => ({
   ...(await original<typeof import('../services/examenService')>()),
   listarExamenes: vi.fn(),
@@ -84,5 +86,27 @@ describe('Exámenes sin conexión', () => {
     montar()
     expect(await screen.findByText('No se pudo cargar la lista de exámenes.')).toBeInTheDocument()
     expect(screen.queryByText(/mostrando los exámenes guardados/)).not.toBeInTheDocument()
+  })
+
+  it('una carga vieja que falla tarde no vuelve a mostrar la copia sobre la lista en vivo', async () => {
+    vi.mocked(listarExamenes).mockResolvedValue([examen])
+    const primera = montar()
+    await screen.findByRole('table')
+    primera.unmount()
+    vi.mocked(listarExamenes).mockImplementation(sinRespuesta)
+    montar()
+    await screen.findByText(/mostrando los exámenes guardados/)
+
+    // «Reintentar» queda colgado (el servidor tarda) y falla recién después de que la conexión volvió.
+    let fallarTarde: (e: Error) => void = () => {}
+    vi.mocked(listarExamenes).mockImplementationOnce(() => new Promise((_, rechazar) => { fallarTarde = rechazar }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    vi.mocked(listarExamenes).mockResolvedValue([examen])
+    await act(async () => { marcarServidor(true) })
+    await vi.waitFor(() => expect(screen.queryByText(/mostrando los exámenes guardados/)).not.toBeInTheDocument())
+
+    await act(async () => { marcarServidor(false); fallarTarde(new Error('Network Error')) })
+    expect(screen.queryByText(/mostrando los exámenes guardados/)).not.toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText(/Base de Datos I/)).toBeInTheDocument()
   })
 })
