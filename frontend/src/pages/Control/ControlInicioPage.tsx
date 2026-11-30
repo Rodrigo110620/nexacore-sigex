@@ -10,6 +10,7 @@ import { Anillo, BarraDegradado, GraficaIngresosHora, Sparkline } from '../../co
 import { EnVivo } from '../../components/inicio/Comun'
 import { DIAS_LARGOS, TARJETA, formatoPct, horaMinutos, horasDelDia, porcentaje, saludo } from '../../utils/inicio'
 import ErrorCarga from '../../components/ui/ErrorCarga'
+import SinExamenesGuardados from '../../components/control/SinExamenesGuardados'
 import { useAuth } from '../../context/AuthContext'
 import useEnVivo from '../../hooks/useEnVivo'
 import usePanelControl from '../../hooks/usePanelControl'
@@ -42,7 +43,7 @@ const datosDe = (r: Resumenes, id: number) => (r[id] && r[id] !== 'error' ? (r[i
  */
 export default function ControlInicioPage() {
   const { nombre } = useAuth()
-  const { examenes, error, ahora, recargar } = usePanelControl()
+  const { examenes, error, sinConexion, ahora, recargar } = usePanelControl()
   const [mios, setMios] = useState<InicioControl | null>(null)
   const [errorMios, setErrorMios] = useState(false)
   const [recargaMios, setRecargaMios] = useState(0)
@@ -74,7 +75,9 @@ export default function ControlInicioPage() {
   return (
     <PanelLayout compactDesktop topBarVariant="controlMinimal" title="PANEL DE CONTROL" description="Monitoreo de tu aula y tus registros">
       <div className="flex w-full flex-col gap-3.5 px-4 py-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:gap-5 sm:px-5 sm:py-6 min-[960px]:pb-8">
-        {error ? (
+        {sinConexion ? (
+          <SinExamenesGuardados onReintentar={recargar} />
+        ) : error ? (
           <ErrorCarga mensaje={error} onReintentar={recargar} />
         ) : !examenes ? (
           <p role="status" className="py-10 text-center text-sm text-[#627A9B]">Cargando tu panel…</p>

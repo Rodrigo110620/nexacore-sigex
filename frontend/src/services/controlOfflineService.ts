@@ -51,7 +51,17 @@ interface AlmacenControl {
   vistas?: Record<string, ExamenSinConexion>
   /** Por examen: hash del QR fijo (el del correo) → idEstudiante (V67). */
   qrs?: Record<string, Record<string, number>>
+  /** Lista de la pantalla Exámenes por periodo, para consultarla sin conexión (sin datos de estudiantes). */
+  agendas?: Record<string, AgendaGuardada>
 }
+
+/** La lista de Exámenes tal como se cargó con conexión. */
+export interface AgendaGuardada {
+  examenes: ExamenDto[]
+  guardadoEn: number
+}
+/** Cuántos periodos de la lista de Exámenes se guardan como máximo (el activo y los últimos consultados). */
+const AGENDAS_MAXIMAS = 3
 
 const vacio = (): AlmacenControl => ({ version: VERSION, operaciones: [], contextos: {}, estudiantes: {}, tiposIncidencia: [], examenes: [], vistas: {}, qrs: {} })
 
@@ -129,6 +139,22 @@ export function estudianteControlGuardado(idExamen: number, tipo: TipoIdentifica
 }
 export function guardarExamenesControl(examenes: ExamenDto[]) { const dato = leer(); dato.examenes = examenes; guardar(dato) }
 export function examenesControlGuardados() { return leer().examenes }
+
+const llaveAgenda = (idPeriodo?: number) => (idPeriodo == null ? 'activo' : String(idPeriodo))
+/** Guarda la lista de Exámenes de un periodo. Si no cabe en el dispositivo no pasa nada: solo no habrá copia sin conexión. */
+export function guardarAgendaExamenes(idPeriodo: number | undefined, examenes: ExamenDto[], ahora = Date.now()) {
+  try {
+    const dato = leer()
+    const agendas = { ...(dato.agendas ?? {}), [llaveAgenda(idPeriodo)]: { examenes, guardadoEn: ahora } }
+    const sobrantes = Object.entries(agendas).sort(([, a], [, b]) => b.guardadoEn - a.guardadoEn).slice(AGENDAS_MAXIMAS)
+    for (const [k] of sobrantes) delete agendas[k]
+    dato.agendas = agendas
+    guardar(dato)
+  } catch { /* sin espacio: la pantalla sigue funcionando con conexión */ }
+}
+export function agendaExamenesGuardada(idPeriodo?: number): AgendaGuardada | null {
+  return leer().agendas?.[llaveAgenda(idPeriodo)] ?? null
+}
 
 export function guardarExamenSinConexion(idExamen: number, vista: ExamenSinConexion) {
   const dato = leer(); dato.vistas = { ...(dato.vistas ?? {}), [String(idExamen)]: vista }; guardar(dato)

@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, CircleAlert, Clock3, Eye, EyeOff, Lock, LockKeyh
 import { Link, useSearchParams } from 'react-router-dom'
 import AuthLayout from '../../components/layout/AuthLayout'
 import { estadoEnlaceReset, resetPassword } from '../../services/authService'
-import { PASSWORD_REQUIREMENTS, validateNewPassword } from '../../utils/passwordPolicy'
+import { PASSWORD_REQUIREMENTS, faltaEnPassword } from '../../utils/passwordPolicy'
 import { useIsMobileDevice } from '../../hooks/useIsMobileDevice'
 import { PIE_CORTO } from '../../utils/version'
 
@@ -44,7 +44,7 @@ export default function ResetPasswordPage() {
     }
 
     const errors: Record<string, string> = {}
-    const nuevaError = validateNewPassword(passwordNueva)
+    const nuevaError = faltaEnPassword(passwordNueva)
     if (nuevaError) errors.passwordNueva = nuevaError
     if (!passwordConfirmacion.trim()) {
       errors.passwordConfirmacion = 'Confirma la nueva contraseña'
@@ -61,7 +61,8 @@ export default function ResetPasswordPage() {
         passwordNueva,
         passwordConfirmacion,
       })
-      setSuccessMessage(mensaje)
+      // Una cuenta nueva no «actualiza» nada: crea su primera contraseña.
+      setSuccessMessage(cuentaNueva ? 'Tu contraseña quedó creada. Ya puedes iniciar sesión con tu correo y esta contraseña.' : mensaje)
       setPasswordNueva('')
       setPasswordConfirmacion('')
     } catch (err: unknown) {
@@ -84,13 +85,13 @@ export default function ResetPasswordPage() {
               <p className="rounded-full border border-[#D8E3F5] bg-[#F4F8FF] px-4 py-2 text-center text-[11px] font-bold text-[#0439D9]">
                 SISTEMA DE CONTROL &amp; INGRESO A EXÁMENES
               </p>
-              <img src="/logo_app.png" alt="SIGEX" className="mt-7 h-15 w-48 object-contain" />
+              <img src="/logo_app.webp" alt="SIGEX" className="mt-7 h-15 w-48 object-contain" />
             </div>
           )}
 
           <div className="w-full">
-            {/* Con el enlace no válido, la tarjeta ya trae «Volver al inicio de sesión». */}
-            {!enlaceInvalido && (
+            {/* Con el enlace no válido o ya guardada, la tarjeta trae su propio botón para volver a entrar. */}
+            {!enlaceInvalido && !successMessage && (
               <Link
                 to="/login"
                 className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-[#0439D9] hover:text-[#0027a2]"
@@ -130,6 +131,18 @@ export default function ResetPasswordPage() {
               <div className={cardClass}>
                 <p role="status" className="py-6 text-center text-sm text-[#627A9B]">Verificando el enlace…</p>
               </div>
+            ) : successMessage ? (
+              <div className={cardClass} role="status">
+                <span className="grid size-12 place-items-center rounded-full bg-[#DCFCE7] text-[#15803D]" aria-hidden="true">
+                  <CheckCircle2 size={26} />
+                </span>
+                <h1 className="mt-4 text-2xl font-extrabold text-[#092068]">¡Listo!</h1>
+                <p className="mt-2 text-sm text-gray-600">{successMessage}</p>
+                <Link to="/login"
+                  className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0439D9] text-sm font-bold text-white transition-colors hover:bg-[#0027a2]">
+                  Iniciar sesión <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
             ) : (
             <div className={cardClass}>
               <h1 className="text-2xl font-extrabold text-[#092068]">{cuentaNueva ? 'Crea tu contraseña' : 'Restablecer contraseña'}</h1>
@@ -140,7 +153,7 @@ export default function ResetPasswordPage() {
 
               <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">
                 <div className="flex flex-col gap-2">
-                  <label className="text-xs font-semibold text-[#011140]">NUEVA CONTRASEÑA</label>
+                  <label htmlFor="reset-nueva" className="text-xs font-semibold text-[#011140]">NUEVA CONTRASEÑA</label>
                   <div className="relative">
                     <LockKeyhole
                       className="absolute left-4 top-1/2 -translate-y-1/2 text-[#64748B]"
@@ -148,9 +161,11 @@ export default function ResetPasswordPage() {
                       aria-hidden="true"
                     />
                     <input
+                      id="reset-nueva"
+                      autoComplete="new-password"
                       type={showNueva ? 'text' : 'password'}
                       value={passwordNueva}
-                      disabled={!token || Boolean(successMessage)}
+                      disabled={!token}
                       onChange={(e) => {
                         setPasswordNueva(e.target.value)
                         if (fieldErrors.passwordNueva) {
@@ -162,7 +177,7 @@ export default function ResetPasswordPage() {
                     <button
                       type="button"
                       onClick={() => setShowNueva((v) => !v)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-[#64748B]"
+                      className="absolute right-1.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-[#64748B] hover:bg-[#F1F6FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0439D9]/40"
                       aria-label={showNueva ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                     >
                       {showNueva ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -170,12 +185,12 @@ export default function ResetPasswordPage() {
                   </div>
                   <p className="text-[11px] text-gray-500">{PASSWORD_REQUIREMENTS}</p>
                   {fieldErrors.passwordNueva && (
-                    <p className="text-[0.70rem] text-[#B91C1C]">{fieldErrors.passwordNueva}</p>
+                    <p role="alert" className="text-xs text-[#B91C1C]">{fieldErrors.passwordNueva}</p>
                   )}
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label className="text-xs font-semibold text-[#011140]">CONFIRMAR CONTRASEÑA</label>
+                  <label htmlFor="reset-confirmacion" className="text-xs font-semibold text-[#011140]">CONFIRMAR CONTRASEÑA</label>
                   <div className="relative">
                     <LockKeyhole
                       className="absolute left-4 top-1/2 -translate-y-1/2 text-[#64748B]"
@@ -183,9 +198,11 @@ export default function ResetPasswordPage() {
                       aria-hidden="true"
                     />
                     <input
+                      id="reset-confirmacion"
+                      autoComplete="new-password"
                       type={showConfirmacion ? 'text' : 'password'}
                       value={passwordConfirmacion}
-                      disabled={!token || Boolean(successMessage)}
+                      disabled={!token}
                       onChange={(e) => {
                         setPasswordConfirmacion(e.target.value)
                         if (fieldErrors.passwordConfirmacion) {
@@ -197,14 +214,14 @@ export default function ResetPasswordPage() {
                     <button
                       type="button"
                       onClick={() => setShowConfirmacion((v) => !v)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-[#64748B]"
+                      className="absolute right-1.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-[#64748B] hover:bg-[#F1F6FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0439D9]/40"
                       aria-label={showConfirmacion ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                     >
                       {showConfirmacion ? <EyeOff size={17} /> : <Eye size={17} />}
                     </button>
                   </div>
                   {fieldErrors.passwordConfirmacion && (
-                    <p className="text-[0.70rem] text-[#B91C1C]">{fieldErrors.passwordConfirmacion}</p>
+                    <p role="alert" className="text-xs text-[#B91C1C]">{fieldErrors.passwordConfirmacion}</p>
                   )}
                 </div>
 
@@ -215,28 +232,13 @@ export default function ResetPasswordPage() {
                   </div>
                 )}
 
-                {successMessage && (
-                  <div className="flex items-start gap-2 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3 text-xs text-[#166534]">
-                    <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
-                    <div>
-                      <p className="font-bold text-[#14532D]">Listo</p>
-                      <p>{successMessage}</p>
-                      <Link to="/login" className="mt-2 inline-block font-semibold underline">
-                        Ir a iniciar sesión
-                      </Link>
-                    </div>
-                  </div>
-                )}
-
-                {!successMessage && (
-                  <button
-                    type="submit"
-                    disabled={loading || !token}
-                    className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#0439D9] text-sm font-bold text-white transition-colors hover:bg-[#0027a2] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {loading ? 'GUARDANDO...' : 'GUARDAR CONTRASEÑA'}
-                  </button>
-                )}
+                <button
+                  type="submit"
+                  disabled={loading || !token}
+                  className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#0439D9] text-sm font-bold text-white transition-colors hover:bg-[#0027a2] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loading ? 'GUARDANDO...' : 'GUARDAR CONTRASEÑA'}
+                </button>
               </form>
             </div>
             )}

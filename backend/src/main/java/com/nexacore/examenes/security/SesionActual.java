@@ -24,6 +24,15 @@ public final class SesionActual {
                 && !Permisos.tiene(Permiso.EXAMENES_VER_TODOS) && !Permisos.tiene(Permiso.REPORTES_VER);
     }
 
+    /**
+     * true si es personal de control y nada más: registra el ingreso, pero no gestiona estudiantes, no supervisa
+     * (REPORTES_VER) ni es docente. Ve solo a los estudiantes de los exámenes donde está asignado.
+     */
+    public static boolean esSoloControl() {
+        return Permisos.tiene(Permiso.CONTROL_INGRESO_TODOS) && !Permisos.tiene(Permiso.ESTUDIANTES_GESTIONAR)
+                && !Permisos.tiene(Permiso.REPORTES_VER) && !Permisos.tiene(Permiso.EXAMENES_VER_PROPIOS);
+    }
+
     /** true si solo gestiona sus propios exámenes (no puede crearlos ni pasarlos a nombre de otro docente). */
     public static boolean gestionaSoloPropios() {
         return Permisos.tiene(Permiso.EXAMENES_GESTIONAR_PROPIOS) && !Permisos.tiene(Permiso.EXAMENES_GESTIONAR_TODOS);

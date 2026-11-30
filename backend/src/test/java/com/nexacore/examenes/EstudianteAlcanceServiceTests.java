@@ -24,7 +24,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** El DOCENTE ve a los estudiantes de sus paralelos y exámenes; para asociar en su examen, a todos. */
+/** El DOCENTE ve a los estudiantes de sus paralelos y exámenes (para asociar en su examen, a todos); el CONTROL, a los de sus exámenes. */
 class EstudianteAlcanceServiceTests {
 
     private final EstudianteRepository estudiantes = mock(EstudianteRepository.class);
@@ -50,12 +50,39 @@ class EstudianteAlcanceServiceTests {
     }
 
     @Test
-    void elAdminYElControlVenATodos() {
-        assertThat(alcance.docenteParaFiltrar(null, sesion("admin@umss.edu", "ADMIN"))).isNull();
-        assertThat(alcance.puedeVer(5, sesion("admin@umss.edu", "ADMIN"))).isTrue();
-        assertThat(alcance.docenteParaFiltrar(null, sesion("control@umss.edu", "CONTROL"))).isNull();
-        assertThat(alcance.puedeVer(5, sesion("control@umss.edu", "CONTROL"))).isTrue();
+    void elAdminVeATodos() {
+        Authentication admin = sesion("admin@umss.edu", "ADMIN");
+        assertThat(alcance.docenteParaFiltrar(null, admin)).isNull();
+        assertThat(alcance.controlParaFiltrar(admin)).isNull();
+        assertThat(alcance.puedeVer(5, admin)).isTrue();
+        assertThat(alcance.puedeVerFicha(5, admin)).isTrue();
         verify(estudiantes, never()).esDelDocente(any(), any());
+        verify(estudiantes, never()).esDelControl(any(), any());
+    }
+
+    @Test
+    void elControlSoloVeEnLaListaYLaFichaALosDeSusExamenesPeroLaFotoDeCualquiera() {
+        usuario("control@umss.edu", 9);
+        Authentication control = sesion("control@umss.edu", "CONTROL");
+        when(estudiantes.esDelControl(5, 9)).thenReturn(true);
+        when(estudiantes.esDelControl(6, 9)).thenReturn(false);
+
+        assertThat(alcance.controlParaFiltrar(control)).isEqualTo(9);
+        assertThat(alcance.docenteParaFiltrar(null, control)).isNull();
+        assertThat(alcance.puedeVerFicha(5, control)).isTrue();
+        assertThat(alcance.puedeVerFicha(6, control)).isFalse();
+        // En la puerta identifica también a quien se presenta a un examen que no le corresponde.
+        assertThat(alcance.puedeVer(6, control)).isTrue();
+    }
+
+    @Test
+    void elDocenteNoSeFiltraComoControl() {
+        usuario("ana@umss.edu", 7);
+        Authentication docente = sesion("ana@umss.edu", "DOCENTE");
+        when(estudiantes.esDelDocente(5, 7)).thenReturn(true);
+        assertThat(alcance.controlParaFiltrar(docente)).isNull();
+        assertThat(alcance.puedeVerFicha(5, docente)).isTrue();
+        verify(estudiantes, never()).esDelControl(any(), any());
     }
 
     @Test

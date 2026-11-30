@@ -57,7 +57,7 @@ export default function PortalEstudianteLayout({ children, fotoUrl }: Props) {
         style={{ background: 'linear-gradient(180deg, #011140 0%, #0439D9 100%)' }}
       >
         <div className="flex min-h-20 shrink-0 items-center border-b border-white/10 px-6">
-          <img src="/logo_app.png" alt="SIGEX" className="h-10 object-contain" />
+          <img src="/logo_app.webp" alt="SIGEX" className="h-10 object-contain" />
         </div>
         <nav aria-label="Navegación del estudiante" className="flex flex-col gap-1 px-3 py-4">
           {NAV.map(({ label, to, icon: Icon, end }) => (
@@ -98,7 +98,7 @@ export default function PortalEstudianteLayout({ children, fotoUrl }: Props) {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-gray-50">
         <header className="flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-[#E4E9F2] bg-white px-4 min-[960px]:min-h-20 min-[960px]:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <img src="/logo_app.png" alt="SIGEX" className="h-8 object-contain min-[960px]:hidden" />
+            <img src="/logo_app.webp" alt="SIGEX" className="h-8 object-contain min-[960px]:hidden" />
             <p className="hidden truncate text-xs text-[#627A9B] min-[960px]:block">
               Universidad Mayor de San Simón · Portal del estudiante
             </p>
