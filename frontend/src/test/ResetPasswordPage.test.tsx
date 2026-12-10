@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import ResetPasswordPage from '../pages/Login/ResetPasswordPage'
-import { estadoEnlaceReset } from '../services/authService'
+import { estadoEnlaceReset, resetPassword } from '../services/authService'
+import { faltaEnPassword } from '../utils/passwordPolicy'
 
 vi.mock('../components/layout/AuthLayout', () => ({ default: ({ children }: { children: ReactNode }) => <div>{children}</div> }))
 vi.mock('../hooks/useIsMobileDevice', () => ({ useIsMobileDevice: () => false }))
@@ -46,5 +47,48 @@ describe('Restablecer contraseña · enlace no válido (sección 3 del diseño)'
     vi.mocked(estadoEnlaceReset).mockResolvedValue(null)
     abrir('/reset-password?token=abc')
     expect(await screen.findByRole('heading', { name: 'Restablecer contraseña' })).toBeInTheDocument()
+  })
+})
+
+describe('Crear contraseña · errores, éxito y uso en el celular', () => {
+  it('dice todo lo que le falta a la contraseña de una vez', async () => {
+    vi.mocked(estadoEnlaceReset).mockResolvedValue(true)
+    abrir('/reset-password?token=abc&nuevo=1')
+    fireEvent.change(await screen.findByLabelText('NUEVA CONTRASEÑA'), { target: { value: 'abc' } })
+    fireEvent.change(screen.getByLabelText('CONFIRMAR CONTRASEÑA'), { target: { value: 'abc' } })
+    fireEvent.click(screen.getByRole('button', { name: 'GUARDAR CONTRASEÑA' }))
+    expect(await screen.findByText('Le falta: 5 caracteres más, una mayúscula, un número y un símbolo.')).toBeInTheDocument()
+    expect(resetPassword).not.toHaveBeenCalled()
+  })
+
+  it('al crearla deja solo el «¡Listo!» con un botón grande para iniciar sesión, y dice «creada»', async () => {
+    vi.mocked(estadoEnlaceReset).mockResolvedValue(true)
+    vi.mocked(resetPassword).mockResolvedValue('Contraseña actualizada correctamente. Ya puedes iniciar sesión.')
+    abrir('/reset-password?token=abc&nuevo=1')
+    fireEvent.change(await screen.findByLabelText('NUEVA CONTRASEÑA'), { target: { value: 'Docente#2026a' } })
+    fireEvent.change(screen.getByLabelText('CONFIRMAR CONTRASEÑA'), { target: { value: 'Docente#2026a' } })
+    fireEvent.click(screen.getByRole('button', { name: 'GUARDAR CONTRASEÑA' }))
+    expect(await screen.findByRole('heading', { name: '¡Listo!' })).toBeInTheDocument()
+    expect(screen.getByText(/Tu contraseña quedó creada/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Iniciar sesión/ })).toHaveAttribute('href', '/login')
+    expect(screen.queryByLabelText('NUEVA CONTRASEÑA')).not.toBeInTheDocument()
+  })
+
+  it('el botón de mostrar la contraseña tiene un área táctil de 40 px', async () => {
+    vi.mocked(estadoEnlaceReset).mockResolvedValue(true)
+    abrir('/reset-password?token=abc')
+    const ojos = await screen.findAllByRole('button', { name: 'Mostrar contraseña' })
+    for (const ojo of ojos) expect(ojo).toHaveClass('size-10')
+  })
+})
+
+describe('faltaEnPassword', () => {
+  it('junta lo que falta y no pide nada si ya cumple', () => {
+    expect(faltaEnPassword('')).toBe('La nueva contraseña es obligatoria')
+    expect(faltaEnPassword('Abcdefg1')).toBe('Le falta: un símbolo.')
+    expect(faltaEnPassword('Abcdef1*')).toBe('')
+    expect(faltaEnPassword('ABCDEFG#1')).toBe('Le falta: una minúscula.')
+    expect(faltaEnPassword('a')).toBe('Le falta: 7 caracteres más, una mayúscula, un número y un símbolo.')
+    expect(faltaEnPassword('Abcdef1')).toBe('Le falta: 1 carácter más y un símbolo.')
   })
 })

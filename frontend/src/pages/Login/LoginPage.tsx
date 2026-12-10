@@ -27,7 +27,7 @@ export default function LoginPage() {
               <p className="rounded-full border border-[#D8E3F5] bg-[#F4F8FF] px-4 py-2 text-center text-[11px] font-bold text-[#0439D9]">
                 SISTEMA DE CONTROL &amp; INGRESO A EXÁMENES
               </p>
-              <img src="/logo_app.png" alt="SIGEX" className="mt-6 h-15 w-48 object-contain" />
+              <img src="/logo_app.webp" alt="SIGEX" className="mt-6 h-15 w-48 object-contain" />
             </div>
           )}
 

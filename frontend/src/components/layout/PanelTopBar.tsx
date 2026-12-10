@@ -108,7 +108,7 @@ export default function PanelTopBar({
       <header className={`sticky top-0 z-30 flex w-full shrink-0 items-center border-b border-[#D8E3F5] bg-white/95 px-4 backdrop-blur sm:px-5 ${docenteInicio ? 'min-h-[60px] min-[960px]:h-[74px]' : minimalControlHeader ? 'py-1 sm:h-11' : 'py-2 sm:h-20'} ${compactDesktop ? 'min-[960px]:px-6' : 'lg:px-6'} ${minimalControlHeader || docenteInicio ? '' : compactDesktop ? 'min-[960px]:py-6' : 'lg:py-6'}`}>
         <div className="min-w-0 flex-1">
           <div className={compactDesktop ? 'min-[960px]:hidden' : 'lg:hidden'}>
-            <img src="/logo_app.png" alt="SIGEX" className="h-8 w-auto max-w-[9rem] object-contain object-left" />
+            <img src="/logo_app.webp" alt="SIGEX" className="h-8 w-auto max-w-[9rem] object-contain object-left" />
           </div>
           {minimalControlHeader && locationLabel && (
             <span className={`hidden w-fit max-w-full items-center gap-1.5 rounded-md bg-[#F4F5F7] px-2 py-1 text-[10px] font-medium text-[#344158] ${compactDesktop ? 'min-[960px]:inline-flex' : 'lg:inline-flex'}`}>

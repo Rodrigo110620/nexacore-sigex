@@ -101,6 +101,16 @@ public class EstudianteService {
         return PageResponse.de(pagina.map(e -> conMaterias(toResponse(e), idDocente)));
     }
 
+    /** Los estudiantes de los exámenes donde el usuario es personal de control (ver EstudianteAlcanceService). */
+    @Transactional(readOnly = true)
+    public PageResponse<EstudianteListResponse> listarDelControl(int page, int size, String search,
+            Integer idFacultad, Integer idCarrera, Integer idControl, String cuenta) {
+        String filtroCuenta = "ACTIVADA".equalsIgnoreCase(cuenta) ? "ACTIVADA" : "SIN_ACTIVAR".equalsIgnoreCase(cuenta) ? "SIN_ACTIVAR" : null;
+        var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), TAMANO_MAXIMO_PAGINA));
+        return PageResponse.de(estudianteRepository.buscarDelControl(
+                normalizarBusqueda(search), idFacultad, idCarrera, idControl, filtroCuenta, pageable).map(this::toResponse));
+    }
+
     public List<com.nexacore.examenes.dto.MateriaDocenteResponse> materiasDelDocente(Integer idDocente) {
         return idDocente == null ? List.of() : estudianteRepository.materiasDelDocente(idDocente);
     }

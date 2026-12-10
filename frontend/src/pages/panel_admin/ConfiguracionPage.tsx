@@ -10,6 +10,7 @@ import PeriodosAcademicos from '../../components/configuracion/PeriodosAcademico
 import MateriasCarreras from '../../components/configuracion/MateriasCarreras'
 import HistorialOperaciones from '../../components/configuracion/HistorialOperaciones'
 import { useAuth } from '../../context/AuthContext'
+import { descripcionSinSentido, esMismaLetraRepetida } from '../../utils/validators'
 import {
   actualizarRol, crearRolConPermisos, eliminarRol, listarPermisos, listarRolesConPermisos,
   type PermisoCatalogo, type RolConPermisos,
@@ -35,13 +36,17 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
   const [nombre, setNombre] = useState(rol?.nombre ?? '')
   const [descripcion, setDescripcion] = useState(rol?.descripcion ?? '')
   const [elegidos, setElegidos] = useState<Set<string>>(new Set(rol?.permisos ?? []))
-  const [error, setError] = useState('')
+  
+  // Estados de error separados para cada campo
+  const [errorNombre, setErrorNombre] = useState('')
+  const [errorDescripcion, setErrorDescripcion] = useState('')
+  const [errorGeneral, setErrorGeneral] = useState('')
+
   const [guardando, setGuardando] = useState(false)
   const asignables = catalogo.filter((p) => !p.soloAdmin)
   const seccion = useRef<HTMLElement>(null)
   const [plantilla, setPlantilla] = useState<string | null>(null)
   const [verTodas, setVerTodas] = useState(false)
-  // Las sugerencias aparecen recién al escribir el nombre o la descripción; no se aplican solas.
   const sugeridas = sugerirPlantillas(nombre, descripcion)
   const plantillasVisibles = verTodas ? PLANTILLAS_ROL : sugeridas
   const escrito = (nombre || descripcion).trim()
@@ -49,7 +54,12 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
   const descripcionDe = new Map(catalogo.map((p) => [p.codigo, p.descripcion]))
   const faltantes = permisosFaltantes(elegidos, disponibles)
 
-  /** Plantilla: marca sus permisos y, si están vacíos, propone el nombre y la descripción. */
+  const limpiarErrores = () => {
+    setErrorNombre('')
+    setErrorDescripcion('')
+    setErrorGeneral('')
+  }
+
   const usarPlantilla = (id: string) => {
     const elegida = PLANTILLAS_ROL.find((x) => x.id === id)
     if (!elegida) return
@@ -57,35 +67,69 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
     setElegidos(new Set(elegida.permisos.filter((c) => disponibles.has(c))))
     if (!nombre.trim()) setNombre(elegida.nombre)
     if (!descripcion.trim()) setDescripcion(elegida.descripcion)
-    setError('')
+    limpiarErrores()
   }
 
-  // Al abrirse, enfoca el primer campo editable.
   useEffect(() => {
     seccion.current?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus({ preventScroll: true })
   }, [])
 
-  const alternar = (codigo: string) => setElegidos((prev) => {
-    const nuevo = new Set(prev)
-    if (nuevo.has(codigo)) nuevo.delete(codigo)
-    else nuevo.add(codigo)
-    return nuevo
-  })
+  const alternar = (codigo: string) => {
+    setElegidos((prev) => {
+      const nuevo = new Set(prev)
+      if (nuevo.has(codigo)) nuevo.delete(codigo)
+      else nuevo.add(codigo)
+      return nuevo
+    })
+    setErrorGeneral('') // Limpia error de permisos si lo había
+  }
 
   const guardar = async () => {
+    limpiarErrores()
+    let hayError = false
+
     const limpio = nombre.trim().toUpperCase()
-    if (!rol && !/^[A-Z][A-Z_]{2,29}$/.test(limpio)) return setError('El nombre: de 3 a 30 letras mayúsculas o guiones bajos, sin espacios (p. ej. AUXILIAR).')
-    if (descripcion.trim().length < 5) return setError('Describe para qué sirve el rol (al menos 5 caracteres).')
-    if (elegidos.size === 0) return setError('Elige al menos un permiso.')
+    if (!rol && !/^[A-Z][A-Z_]{2,29}$/.test(limpio)) {
+      setErrorNombre('De 3 a 30 letras mayúsculas o guiones bajos, sin espacios (p. ej. AUXILIAR).')
+      hayError = true
+    }
+
+    const descLimpia = descripcion.trim()
+    if (descLimpia.length < 5) {
+      setErrorDescripcion('Describe para qué sirve el rol (al menos 5 caracteres).')
+      hayError = true
+    } else if (esMismaLetraRepetida(descLimpia)) {
+      setErrorDescripcion('La descripción no puede ser un mismo carácter repetido.')
+      hayError = true
+    } else if (descripcionSinSentido(descLimpia)) {
+      // Texto al azar («sfdsdf», «qwerty»); acepta siglas como QR o PDF y palabras con números.
+      setErrorDescripcion(descripcionSinSentido(descLimpia))
+      hayError = true
+    }
+
+    if (elegidos.size === 0) {
+      setErrorGeneral('Elige al menos un permiso.')
+      hayError = true
+    }
+
+    if (hayError) return
+
     setGuardando(true)
-    setError('')
     try {
       const datos = { nombre: limpio, descripcion: descripcion.trim(), permisos: [...elegidos] }
       if (rol) await actualizarRol(rol.id, datos)
       else await crearRolConPermisos(datos)
       onGuardado()
     } catch (err) {
-      setError(mensajeDe(err, 'No se pudo guardar el rol. Inténtalo de nuevo.'))
+      const msg = mensajeDe(err, 'No se pudo guardar el rol. Inténtalo de nuevo.')
+      // Si el backend devuelve error de nombre o descripción, lo atrapamos en el campo correcto
+      if (msg.toLowerCase().includes('descripción') || msg.toLowerCase().includes('descripcion')) {
+        setErrorDescripcion(msg)
+      } else if (msg.toLowerCase().includes('nombre')) {
+        setErrorNombre(msg)
+      } else {
+        setErrorGeneral(msg)
+      }
     } finally {
       setGuardando(false)
     }
@@ -107,20 +151,45 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
         <button type="button" onClick={onCancelar} aria-label="Cerrar formulario" className="rounded p-1 text-[#627A9B] hover:bg-gray-100"><X size={18} /></button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-xs font-semibold text-[#011140]">
-          Nombre del rol <b className="text-red-500">*</b>
-          <input value={nombre} disabled={!!rol} maxLength={30} placeholder="Ej.: AUXILIAR"
-            onChange={(e) => { setNombre(e.target.value.toUpperCase().replace(/[^A-Z_]/g, '')); setError('') }}
-            className="mt-1 h-10 w-full rounded-md border border-[#C9D7EC] bg-white px-3 text-[13px] font-normal text-[#011140] outline-none focus:border-[#0439D9] focus:ring-2 focus:ring-[#DCE7FF] uppercase disabled:bg-[#F1F5F9]" />
-        </label>
-        <label className="text-xs font-semibold text-[#011140]">
-          Descripción
-          <input value={descripcion} maxLength={200} placeholder="Ej.: apoya al control en la puerta del aula"
-            onChange={(e) => { setDescripcion(e.target.value); setError('') }}
-            className="mt-1 h-10 w-full rounded-md border border-[#C9D7EC] bg-white px-3 text-[13px] font-normal text-[#011140] outline-none focus:border-[#0439D9] focus:ring-2 focus:ring-[#DCE7FF]" />
-        </label>
+      
+      <div className="grid gap-4 sm:grid-cols-2">
+        {/* CAMPO: NOMBRE */}
+        <div className="flex flex-col">
+          <label className="text-xs font-semibold text-[#011140]">
+            Nombre del rol <b className="text-red-500">*</b>
+            <input value={nombre} disabled={!!rol} maxLength={30} placeholder="Ej.: AUXILIAR"
+              aria-invalid={errorNombre ? true : undefined} aria-describedby={errorNombre ? 'rol-nombre-error' : undefined}
+              onChange={(e) => { setNombre(e.target.value.toUpperCase().replace(/[^A-Z_]/g, '')); setErrorNombre('') }}
+              className={`mt-1 h-10 w-full rounded-md border bg-white px-3 text-[13px] font-normal text-[#011140] outline-none uppercase disabled:bg-[#F1F5F9] ${
+                errorNombre ? 'border-red-400 focus:ring-2 focus:ring-red-200' : 'border-[#C9D7EC] focus:border-[#0439D9] focus:ring-2 focus:ring-[#DCE7FF]'
+              }`} />
+          </label>
+          {/* BUG-I01: Contador y Error a la izquierda */}
+          <div className="mt-1 flex items-center justify-between">
+            <span id="rol-nombre-error" className="text-[11px] text-[#B91C1C]">{errorNombre}</span>
+            <span className="text-[10px] text-gray-500">{nombre.length}/30</span>
+          </div>
+        </div>
+
+        {/* CAMPO: DESCRIPCIÓN */}
+        <div className="flex flex-col">
+          <label className="text-xs font-semibold text-[#011140]">
+            Descripción <b className="text-red-500">*</b>
+            <input value={descripcion} maxLength={200} placeholder="Ej.: apoya al control en la puerta del aula"
+              aria-invalid={errorDescripcion ? true : undefined} aria-describedby={errorDescripcion ? 'rol-descripcion-error' : undefined}
+              onChange={(e) => { setDescripcion(e.target.value); setErrorDescripcion('') }}
+              className={`mt-1 h-10 w-full rounded-md border bg-white px-3 text-[13px] font-normal text-[#011140] outline-none ${
+                errorDescripcion ? 'border-red-400 focus:ring-2 focus:ring-red-200' : 'border-[#C9D7EC] focus:border-[#0439D9] focus:ring-2 focus:ring-[#DCE7FF]'
+              }`} />
+          </label>
+          {/* BUG-I02 / BUG-I03: Contador y Error a la izquierda */}
+          <div className="mt-1 flex items-center justify-between">
+            <span id="rol-descripcion-error" className="text-[11px] text-[#B91C1C]">{errorDescripcion}</span>
+            <span className="text-[10px] text-gray-500">{descripcion.length}/200</span>
+          </div>
+        </div>
       </div>
+
       {!rol && (
         <div className="mt-4">
           {plantillasVisibles.length > 0 && (
@@ -162,7 +231,7 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
                 {permisos.map((p) => (
                   <li key={p.codigo}>
                     <label className="flex min-h-9 cursor-pointer items-start gap-2 text-sm text-[#011140]">
-                      <input type="checkbox" checked={elegidos.has(p.codigo)} onChange={() => { alternar(p.codigo); setError('') }}
+                      <input type="checkbox" checked={elegidos.has(p.codigo)} onChange={() => alternar(p.codigo)}
                         className="mt-0.5 h-4 w-4 shrink-0 accent-[#0439D9]" />
                       <span>{p.descripcion}</span>
                     </label>
@@ -178,6 +247,7 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
           Los permisos "propios" valen solo para los exámenes del usuario como docente.
         </p>
       </fieldset>
+      
       {faltantes.length > 0 && (
         <ul aria-label="Permisos que faltan" className="mt-3 space-y-2">
           {faltantes.map((f) => (
@@ -186,7 +256,7 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
                 <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>«{descripcionDe.get(f.permiso) ?? f.permiso}» necesita «{descripcionDe.get(f.sugerido) ?? f.sugerido}» para {f.para}.</span>
               </span>
-              <button type="button" onClick={() => { setElegidos((prev) => new Set(prev).add(f.sugerido)); setError('') }}
+              <button type="button" onClick={() => { setElegidos((prev) => new Set(prev).add(f.sugerido)); setErrorGeneral('') }}
                 className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg border border-[#F59E0B] bg-white px-3 font-semibold text-[#92400E] hover:bg-[#FEF3C7]">
                 <Plus size={13} aria-hidden="true" /> Agregar
               </button>
@@ -194,7 +264,10 @@ function FormularioRol({ rol, catalogo, onCancelar, onGuardado }: {
           ))}
         </ul>
       )}
-      {error && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</p>}
+      
+      {/* Solo mostramos el error general si no es un error de un campo */}
+      {errorGeneral && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">{errorGeneral}</p>}
+      
       </div>
       <footer className="[&>*]:min-w-0 [&>*]:flex-1 sm:[&>*]:flex-none flex flex-row gap-2 border-t border-[#D8E3F5] px-4 py-3 sm:justify-between sm:px-5">
         <button type="button" onClick={onCancelar} className="h-10 rounded-md border border-[#C9D7EC] px-5 text-sm font-semibold text-[#45628D]">Cancelar</button>

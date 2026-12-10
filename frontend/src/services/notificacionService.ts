@@ -89,19 +89,22 @@ export function escucharNotificaciones(
  * Devuelve la función para dejar de escuchar.
  */
 export function escucharEventos(ruta: string, manejadores: Manejadores): () => void {
-  const control = new AbortController()
   const base = (api.defaults.baseURL ?? '/api/v1').replace(/\/$/, '')
+  let detenido = false
+  let conexion: AbortController | null = null
   let espera = 2000
   let primera = true
 
   const conectar = async () => {
-    while (!control.signal.aborted) {
+    const actual = new AbortController()
+    conexion = actual
+    while (!detenido && !actual.signal.aborted) {
       const token = localStorage.getItem('token')
       if (!token) return
       try {
         const respuesta = await fetch(`${base}${ruta}`, {
           headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
-          signal: control.signal,
+          signal: actual.signal,
         })
         // Sesión vencida o sin permiso: no insistir (el resto de la app maneja el 401).
         if (respuesta.status === 401 || respuesta.status === 403) return
@@ -111,14 +114,32 @@ export function escucharEventos(ruta: string, manejadores: Manejadores): () => v
         espera = 2000
         await leerEventos(respuesta.body, manejadores)
       } catch {
-        if (control.signal.aborted) return
+        if (actual.signal.aborted) return
       }
       await new Promise((r) => setTimeout(r, espera))
       espera = Math.min(espera * 2, 30000)
     }
   }
+
+  // Al recargar o salir de la página, el navegador puede guardarla en su caché de avance y retroceso (bfcache) con
+  // esta conexión abierta: tras unas pocas recargas se agotaban las 6 conexiones por servidor de HTTP/1.1 y todo lo
+  // demás quedaba esperando hasta fallar («No se pudo cargar…»). Se cierra al ocultar la página y, si el usuario
+  // vuelve a ella desde esa caché, se reabre y se recarga lo que cambió mientras tanto.
+  const alOcultar = () => conexion?.abort()
+  const alMostrar = (e: PageTransitionEvent) => {
+    if (!e.persisted || detenido) return
+    primera = false
+    void conectar()
+  }
+  window.addEventListener('pagehide', alOcultar)
+  window.addEventListener('pageshow', alMostrar)
   void conectar()
-  return () => control.abort()
+  return () => {
+    detenido = true
+    conexion?.abort()
+    window.removeEventListener('pagehide', alOcultar)
+    window.removeEventListener('pageshow', alMostrar)
+  }
 }
 
 async function leerEventos(cuerpo: ReadableStream<Uint8Array>, manejadores: Manejadores) {

@@ -152,7 +152,9 @@ describe('ControlInicioPage (sección 17 de Figma)', () => {
     vi.mocked(obtenerInicioControl).mockReset()
     vi.mocked(obtenerInicioControl).mockRejectedValueOnce(new Error('caído')).mockResolvedValue(mios())
     montar('/dashboard/inicio', ['CONTROL'])
-    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }))
+    // El «Reintentar» de sus registros: los contadores del examen pueden mostrar el suyo al mismo tiempo.
+    const error = (await screen.findByText(/No se pudieron cargar tus registros/)).closest('[role="alert"]') as HTMLElement
+    fireEvent.click(within(error).getByRole('button', { name: /Reintentar/ }))
     expect(await screen.findByText('Hoy · 8 por QR o CI y 1 manual')).toBeInTheDocument()
   })
 

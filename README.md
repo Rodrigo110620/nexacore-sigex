@@ -1,7 +1,16 @@
-# Sistema de Control de Ingreso a Exámenes Masivos — SIGEX
+# SIGEX — Sistema de Gestión de Exámenes masivos
+
+Sistema Informático para la Gestión, Validación y Control de Ingreso de Estudiantes durante la Realización de
+Exámenes Masivos.
 
 **NexaCore Arquitectura de Software S.R.L.**
 Convocatoria CPTIS-452026-2026 | UMSS — Taller de Ingeniería de Software
+
+| | |
+|---|---|
+| Sistema en producción | https://nexacore.apps.cs.umss.edu.bo |
+| API | https://nexacore-api.apps.cs.umss.edu.bo/api/v1 |
+| Manuales | Instalación, Técnico y de Usuario (entregados con la documentación del proyecto) |
 
 ---
 
@@ -164,70 +173,39 @@ test: agregar test de integración para HealthController
 
 ---
 
-## Despliegue con Docker (todo en contenedores)
-
-`docker-compose.yml` levanta los tres servicios: **base de datos** (PostgreSQL 15.10),
-**backend** (Spring Boot, Java 21) y **frontend** (React compilado, servido por Nginx).
-No hace falta instalar Java, Node ni PostgreSQL: solo Docker.
+## Pruebas
 
 ```bash
-cp .env.example .env            # completa DOCKER_DB_PASSWORD, JWT_SECRET y el correo (MAIL_*)
-docker compose up -d --build
+cd backend  && ./mvnw test                 # backend: JUnit, Spring Boot Test y Testcontainers
+cd frontend && TZ=UTC pnpm test            # frontend: Vitest y Testing Library
+cd frontend && pnpm typecheck && pnpm lint
 ```
 
-Abre **http://localhost** (o `http://localhost:<APP_PORT>` si cambiaste el puerto).
-Usuario inicial: `201904725@est.umss.edu` / `Admin123*` — **cámbiala** con "Olvidé mi contraseña".
+Las mismas comprobaciones corren en GitHub Actions en cada pull request a `develop` y `main`.
 
-**Orden de arranque** (automático, no hay que hacer nada):
+---
 
-1. `db` — PostgreSQL; el backend espera a que esté lista (healthcheck).
-2. `backend` — al iniciar aplica las migraciones de Flyway (crea tablas y datos iniciales).
-3. `frontend` — Nginx sirve los archivos estáticos y reenvía `/api/` al backend.
+## Despliegue (servidor del laboratorio)
 
-Solo el frontend publica un puerto (`APP_PORT`, por defecto 80). La base y el backend
-quedan en la red interna de Docker.
+Producción corre en el servidor del Laboratorio de Computación de la FCyT, administrado con **Coolify**:
+frontend en https://nexacore.apps.cs.umss.edu.bo y API en https://nexacore-api.apps.cs.umss.edu.bo/api/v1.
 
-| Comando | Para qué |
-|---|---|
-| `docker compose ps` | Ver el estado de los contenedores |
-| `docker compose logs -f backend` | Ver el log del backend (migraciones, errores) |
-| `docker compose down` | Detener (los datos se conservan) |
-| `docker compose down -v` | Detener y **borrar** la base de datos |
+- **Solo `main` despliega:** al fusionar un pull request de `develop` a `main`, el laboratorio reconstruye
+  y vuelve a levantar el sistema. Al arrancar, el backend aplica con Flyway las migraciones pendientes.
+- `docker-compose.yml` es el de ese servidor: levanta **solo el backend y el frontend** (Nginx), en la red
+  externa `coolify`, sin publicar puertos (el proxy de Coolify los enruta). **La base de datos no está en
+  este archivo:** es la PostgreSQL del laboratorio, indicada con `DB_HOST`, `DB_PORT`, `DOCKER_DB_NAME`,
+  `DOCKER_DB_USER` y `DOCKER_DB_PASSWORD`.
+- Las variables de entorno de producción las carga el laboratorio en su panel; no se modifica
+  `docker-compose.yml` (sí el `Dockerfile`).
+- El laboratorio no respalda la base de datos: el ADMIN descarga el respaldo en **Configuración → Respaldo**.
 
-**En producción** (servidor del laboratorio, `http://nexacore.tis.cs.umss.edu.bo`):
+Para levantarlo en otro servidor con Docker, el paso a paso (red `coolify`, base de datos, variables y
+verificación) está en el **Manual de Instalación**. En una computadora, para desarrollar o probar, usa los
+pasos de «Levantar el proyecto» de arriba.
 
-La base de datos es la asignada por cómputo (`nexacore_db`), en el mismo servidor. Desde un
-contenedor no se llega a ella con `localhost`, sino con `host.docker.internal` (ya configurado
-en `docker-compose.yml`). En el `.env` del servidor (ver la sección "SERVIDOR DEL LABORATORIO"
-de `.env.example`):
-
-```env
-DB_HOST=host.docker.internal
-DB_PORT=5432
-DOCKER_DB_NAME=nexacore_db
-DOCKER_DB_USER=nexacore
-DOCKER_DB_PASSWORD=<contraseña de la cuenta de base de datos>
-FRONTEND_URL=http://nexacore.tis.cs.umss.edu.bo
-CORS_ALLOWED_ORIGINS=http://nexacore.tis.cs.umss.edu.bo
-CORS_ALLOWED_ORIGIN_PATTERNS=
-SPRING_PROFILES_ACTIVE=docker,prod   # cierra Swagger
-REQUIRE_HTTPS=false                  # true solo si el dominio se sirve con HTTPS
-APP_PORT=80                          # u otro puerto libre si el 80 está ocupado
-```
-
-Se levanta sin el contenedor `db`:
-
-```bash
-docker compose up -d --build --no-deps backend frontend
-```
-
-- El PostgreSQL del servidor debe aceptar conexiones desde la red de Docker
-  (`listen_addresses` y `pg_hba.conf`).
-- Las migraciones funcionan con cualquier usuario que pueda crear tablas en `public`
-  (no necesita ser `postgres` ni superusuario): crean todas las tablas al primer arranque.
-- Si se prefiere servir el frontend desde `public_html`: `cd frontend && pnpm build` y subir el
-  contenido de `frontend/dist/` (incluye `.htaccess` para las rutas de React). En ese caso el
-  servidor web debe reenviar `/api/` al backend.
+**Usuario inicial** (lo crean las migraciones): `201904725@est.umss.edu` / `Admin123*`. Cámbialo al
+instalar, desde **Mi perfil**.
 
 ### Variables de entorno
 
@@ -241,9 +219,9 @@ docker compose up -d --build --no-deps backend frontend
 ```
 nexacore-sigex/
 ├── .env.example              Variables de entorno (plantilla)
-├── docker-compose.yml        Despliegue: PostgreSQL + backend + frontend
+├── docker-compose.yml        Servidor del laboratorio: backend + frontend (la base es externa)
 ├── docker-compose.dev.yml    Desarrollo: PostgreSQL + PgAdmin
-├── backend/                  Spring Boot 3 / Java 17
+├── backend/                  Spring Boot 3.5 / Java 21
 │   ├── mvnw / mvnw.cmd       Maven Wrapper (no necesitas Maven instalado)
 │   ├── pom.xml
 │   └── src/main/java/com/nexacore/examenes/
@@ -256,16 +234,19 @@ nexacore-sigex/
 │       ├── security/         Filtros JWT, UserDetailsService
 │       ├── services/         Lógica de negocio
 │       └── utils/            Helpers
+│   (migraciones de Flyway, V1 a V69: backend/src/main/resources/db/migration/)
 └── frontend/                 React 18 + Vite + TypeScript + Tailwind
     └── src/
         ├── components/       Componentes reutilizables
         ├── context/          Contextos globales (AuthContext, ...)
         ├── hooks/            Custom hooks
         ├── pages/            Páginas por módulo
-        │   ├── Login/
-        │   ├── Dashboard/
-        │   ├── ScannerQR/
-        │   └── Reportes/
+        │   ├── Login/              Inicio de sesión, activar cuenta y contraseña
+        │   ├── Dashboard/          Inicio de cada rol
+        │   ├── Examenes/           Exámenes y su detalle
+        │   ├── Control/            Control de ingreso en la puerta
+        │   ├── panel_admin/        Usuarios, estudiantes, reportes, configuración y mesa de ayuda
+        │   └── PortalEstudiante/   Portal del estudiante (sus exámenes y su QR)
         ├── routes/           Definición de rutas React Router
         ├── services/         api.ts — cliente axios centralizado
         ├── types/            Tipos TypeScript globales
@@ -290,9 +271,9 @@ nexacore-sigex/
 
 | Rol | Integrante |
 |---|---|
-| Product Owner / Rep. Legal | Lia Cardenas Morales |
+| Product Owner / Rep. Legal | Lia Cárdenas Morales |
 | Scrum Master | Aaron David Rafael Montaño |
 | Dev Team | Rodrigo Figueroa Camacho |
 | Dev Team | Fernando Pereira Torrico |
-| Dev Team | Wilber Ojeda Valente |
+| QA de desarrollo | Wilber Ojeda Valente |
 | Dev Team | Marcelo Vallejos Tinta |

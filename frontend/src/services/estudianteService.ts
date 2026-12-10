@@ -164,7 +164,10 @@ export async function quitarFotoEstudiante(id: number): Promise<void> {
  */
 export async function descargarFotoEstudiante(fotoUrl: string, signal?: AbortSignal): Promise<Blob> {
   try {
-    const { data } = await api.get<Blob>(fotoUrl, { responseType: 'blob', signal })
+    const respuesta = await api.get<Blob>(fotoUrl, { responseType: 'blob', signal })
+    const { data } = respuesta
+    // 204 (o imagen vacía): no tiene foto. Quien llama muestra las iniciales; no hay nada que guardar sin conexión.
+    if (respuesta.status === 204 || (data instanceof Blob && data.size === 0)) throw new Error('Sin foto')
     void guardarFotoOffline(fotoUrl, data)
     return data
   } catch (err) {

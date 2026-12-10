@@ -102,7 +102,7 @@ export default function PanelLayout({
         >
           {soloIconos
             ? <img src="/favicon.png" alt="" className="h-9 w-9 object-contain" />
-            : <img src="/logo_app.png" alt="" className="h-10 object-contain" />}
+            : <img src="/logo_app.webp" alt="" className="h-10 object-contain" />}
         </button>
 
         <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">

@@ -563,6 +563,42 @@ class ExamenServiceTests {
                 .hasMessageContaining("Este grupo ya tiene un examen final");
     }
 
+    @Test
+    void aUnExamenFinalizadoSinTipoSeLePuedePonerElTipo() {
+        prepararRespuesta();
+        Examen viejo = deTipo(80, null, LocalDate.now().minusDays(10));
+        when(examenRepository.findById(any())).thenReturn(Optional.of(viejo));
+        when(examenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(examenRepository.vigentesDelParalelo(PARALELO)).thenReturn(List.of(viejo));
+
+        assertThat(service.cambiarTipo(80, PARALELO, "PRIMER_PARCIAL").tipo()).isEqualTo("PRIMER_PARCIAL");
+        assertThat(viejo.getTipo()).isEqualTo("PRIMER_PARCIAL");
+    }
+
+    @Test
+    void elTipoDeUnExamenViejoTambienRespetaLasReglasDelGrupo() {
+        Examen viejo = deTipo(81, null, LocalDate.now().minusDays(10));
+        when(examenRepository.findById(any())).thenReturn(Optional.of(viejo));
+        when(examenRepository.vigentesDelParalelo(PARALELO))
+                .thenReturn(List.of(viejo, deTipo(82, "PRIMER_PARCIAL", LocalDate.now().minusDays(20))));
+
+        assertThatThrownBy(() -> service.cambiarTipo(81, PARALELO, "PRIMER_PARCIAL"))
+                .isInstanceOf(ConflictoExamenException.class)
+                .hasMessageContaining("Este grupo ya tiene un primer parcial");
+        verify(examenRepository, never()).save(any());
+    }
+
+    @Test
+    void aUnExamenCanceladoNoSeLeCambiaElTipo() {
+        Examen cancelado = deTipo(83, null, LocalDate.now().minusDays(10));
+        cancelado.setEstado("cancelado");
+        when(examenRepository.findById(any())).thenReturn(Optional.of(cancelado));
+
+        assertThatThrownBy(() -> service.cambiarTipo(83, PARALELO, "FINAL"))
+                .hasMessageContaining("cancelado");
+        verify(examenRepository, never()).save(any());
+    }
+
     private static Examen deTipo(int idExamen, String tipo, LocalDate fecha) {
         Examen examen = examen(idExamen, OTRO_AMBIENTE, DOCENTE, LocalTime.of(9, 0), 90);
         examen.setFecha(fecha);

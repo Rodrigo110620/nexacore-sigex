@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { CircleAlert, ArrowRight, X } from 'lucide-react'
 
 interface Props {
@@ -15,16 +16,19 @@ export default function FieldErrorModal({
   onContinue,
   onClose,
 }: Props) {
+  const id = useId()
   if (!open) return null
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center bg-black/20 justify-center p-4">
-      <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-red-300 bg-white shadow-2xl">
+      {/* alertdialog: el lector de pantalla anuncia el error y su mensaje al abrirse. */}
+      <div role="alertdialog" aria-modal="true" aria-labelledby={`${id}-titulo`} aria-describedby={`${id}-mensaje`}
+        className="w-full max-w-sm overflow-hidden rounded-2xl border border-red-300 bg-white shadow-2xl">
         {/* Header rojo */}
         <div className="flex items-start justify-between gap-3 bg-red-600 px-5 py-4">
           <div className="flex items-start gap-3">
-            <CircleAlert className="mt-0.5 shrink-0 text-white" size={22} />
-            <h3 className="text-base font-bold text-white">
+            <CircleAlert className="mt-0.5 shrink-0 text-white" size={22} aria-hidden="true" />
+            <h3 id={`${id}-titulo`} className="text-base font-bold text-white">
               Error en {fieldLabel}
             </h3>
           </div>
@@ -40,7 +44,7 @@ export default function FieldErrorModal({
 
         {/* Contenido */}
         <div className="px-5 py-5">
-          <p className="text-sm text-gray-800">{message}</p>
+          <p id={`${id}-mensaje`} className="text-sm text-gray-800">{message}</p>
         </div>
 
         {/* Footer */}

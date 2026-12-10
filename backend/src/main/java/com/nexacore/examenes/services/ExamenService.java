@@ -564,6 +564,35 @@ public class ExamenService {
     }
 
     /**
+     * Solo el tipo de examen (V69), también en un examen finalizado: no cambia nada más, así que no toca la sesión ni a
+     * los estudiantes. Un examen cancelado no se modifica.
+     */
+    @Transactional
+    public ExamenResponse cambiarTipo(Integer idExamen, Integer idParalelo, String codigo) {
+        ExamenId examenId = new ExamenId();
+        examenId.setIdExamen(idExamen);
+        examenId.setIdParalelo(idParalelo);
+        Examen examen = examenRepository.findById(examenId)
+                .orElseThrow(() -> new ExamenNoEncontradoException(idExamen));
+        if (EstadoExamen.CANCELADO.equals(EstadoExamen.de(examen, LocalDateTime.now()))) {
+            throw new ControlIngresoException(HttpStatus.CONFLICT, "Un examen cancelado no se modifica.");
+        }
+        TipoExamen tipo = TipoExamen.exigir(codigo);
+        validarTipoEnGrupo(idParalelo, tipo, examen.getFecha(), examen.getHoraInicio(), idExamen);
+        Map<String, Object> antes = resumen(examen);
+        examen.setTipo(tipo.name());
+        Examen guardado = examenRepository.save(examen);
+        auditoriaService.registrar("EXAMEN_MODIFICADO", Map.of(
+                "idExamen", idExamen,
+                "idParaleloAnterior", idParalelo,
+                "idParalelo", idParalelo,
+                "antes", antes,
+                "despues", resumen(guardado)));
+        notificacionService.emitirCambio(NotificacionService.CAMBIO_EXAMEN, idExamen, null);
+        return toResponse(guardado);
+    }
+
+    /**
      * Materia y docente del examen que se valida. Un aula solo se comparte en un examen conjunto: la misma materia y
      * el mismo docente con otro de sus grupos (G1 y G2), a la misma hora de inicio y con la misma duración (BUG-B02).
      */
