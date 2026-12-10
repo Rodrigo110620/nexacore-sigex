@@ -249,8 +249,6 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
     return () => { cancelled = true; window.clearTimeout(handle) }
   }, [form.fecha, form.horaInicio, form.horaFin, idMateria, idDocente, recargaAmbientes])
 
-  if (!isOpen) return null
-
   const duracion = minutesBetween(form.horaInicio, form.horaFin)
   const minimoInicio = horaMinimaInicio(form.fecha, new Date(ahoraServidorMs()))
   const { fecha, horaInicio } = form
@@ -279,6 +277,9 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
     }, 250)
     return () => { window.clearTimeout(timer); consulta.abort() }
   }, [claveHorario, idMateria, idDocente, idParalelo, fecha, horaInicio, duracion])
+
+  if (!isOpen) return null
+
   const horarioVigente = claveHorario && revisionHorario?.clave === claveHorario ? revisionHorario : null
   const consultandoHorario = Boolean(claveHorario && !horarioVigente)
   const conflictoHorario = horarioVigente?.estado === 'conflicto' ? horarioVigente.mensaje : null

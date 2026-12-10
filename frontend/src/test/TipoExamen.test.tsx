@@ -29,6 +29,17 @@ const base: ExamenDto = {
 }
 
 describe('Tipo de examen (parciales, final, segunda instancia, mesa)', () => {
+  it('permite abrir y cerrar el mismo modal sin cambiar el orden de sus hooks', async () => {
+    const props = { onClose: vi.fn(), materiaInicial: { id: 2, nombre: 'Cálculo II' } }
+    const modal = (isOpen: boolean) => <MemoryRouter><RegisterExamenModal {...props} isOpen={isOpen} /></MemoryRouter>
+    const { rerender } = render(modal(false))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    rerender(modal(true))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    rerender(modal(false))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('avisa al elegir un horario que se cruza, antes de guardar el examen', async () => {
     const mensaje = 'Este grupo ya tiene un examen entre 09:00 y 10:30.'
     vi.mocked(validarHorarioRegistro).mockRejectedValueOnce({ response: { status: 409, data: { mensaje } } })
