@@ -80,6 +80,8 @@ export default function ControlIngresoPage() {
   const { nombre } = useAuth()
   const nav = useNavigate(), p = useParams()
   const [searchParams] = useSearchParams()
+  const identificacion = searchParams.get('identificacion')
+  const metodoIdentificacion = identificacion === 'CI' || identificacion === 'CODIGO_SIS' ? identificacion : 'QR'
   const [ingresoManual, setIngresoManual] = useState(searchParams.get('ingreso') === 'manual')
   const [justificacionManual, setJustificacionManual] = useState('')
   const [justificacionError, setJustificacionError] = useState<string | null>(null)
@@ -375,6 +377,6 @@ export default function ControlIngresoPage() {
   aulaActualExamen={ctx?.ambiente}
   usuarioNombre={nombre ?? undefined}
 />
-    {reporteQrOpen && ctx && <ReporteQrDuplicadoModal idExamen={idExamen} idEstudianteQr={idEstudiante} onClose={()=>{ setReporteQrOpen(false); nav(`/dashboard/control/${idExamen}/identificar`) }}/>}
+    {reporteQrOpen && ctx && <ReporteQrDuplicadoModal idExamen={idExamen} idEstudianteQr={idEstudiante} titularQr={ctx.estudiante} metodoIdentificacion={metodoIdentificacion} onClose={()=>{ setReporteQrOpen(false); nav(`/dashboard/control/${idExamen}/identificar`) }}/>}
   </PanelLayout>{(denialOpen || result || verificarAmbienteOpen) && <MobileBottomNav variant="controlHome" />}</div>
 }

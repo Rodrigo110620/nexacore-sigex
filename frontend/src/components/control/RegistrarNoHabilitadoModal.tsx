@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, ArrowLeft, ChevronDown, X, CircleAlert } f
 import type { EstudianteIdentificado } from '../../services/identificacionService'
 import FotoEstudiante from '../estudiantes/FotoEstudiante'
 import api from '../../services/api'
+import { SOLICITUD_HABILITACION } from '../../services/excepcionNoHabilitadoService'
 import FieldErrorModal from '../ui/FieldErrorModal'
 import ResultadoModal, { type Resultado } from '../ui/ResultadoModal'
 
@@ -25,6 +26,7 @@ const FIELD_LABELS: Record<string, string> = {
 }
 
 const OPCIONES_ACCION = [
+  { value: SOLICITUD_HABILITACION, label: 'Solicitar habilitación al docente (certificado de Rectorado)' },
   { value: 'Se negó el ingreso y se derivó a coordinación académica.', label: 'Se negó el ingreso y se derivó a coordinación académica.' },
   { value: 'Se permitió el ingreso bajo supervisión.', label: 'Se permitió el ingreso bajo supervisión.' },
   { value: 'Se solicitó al estudiante retirarse del ambiente.', label: 'Se solicitó al estudiante retirarse del ambiente.' },
@@ -213,7 +215,7 @@ export default function RegistrarNoHabilitadoModal({
                     onClick={() => setDropdownOpen(!dropdownOpen)}
                     className={`${inputClass} flex items-center justify-between text-left ${!accion ? 'text-[#64748B]' : 'text-[#011140]'}`}
                   >
-                    <span className="truncate">{accion || 'Seleccione una acción...'}</span>
+                    <span className="truncate">{OPCIONES_ACCION.find((opcion) => opcion.value === accion)?.label ?? 'Seleccione una acción...'}</span>
                     <ChevronDown 
                       size={16} 
                       className={`text-[#64748B] transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`} 

@@ -68,6 +68,29 @@ class QrEstudianteServiceTests {
         assertThrows(IllegalArgumentException.class, () -> service.validar(qrAlterado));
     }
 
+    @org.junit.jupiter.api.Test
+    void soloPermiteReportarUnaCredencialVencidaAutenticaYNoRevocada() {
+        var credenciales = mock(EstudianteQrCredencialRepository.class);
+        var estudiantes = mock(EstudianteRepository.class);
+        var service = new QrEstudianteService(credenciales, estudiantes, "secreto-de-prueba-seguro-de-32-caracteres");
+        var estudiante = new Estudiante();
+        estudiante.setId(91);
+        estudiante.setCodigoSis("202401234");
+        var credencial = new EstudianteQrCredencial();
+        credencial.setVersion(java.util.UUID.randomUUID());
+        when(estudiantes.findByCodigoSis("202401234")).thenReturn(Optional.of(estudiante));
+        when(credenciales.findById(91)).thenReturn(Optional.of(credencial));
+        String datos = estudiante.getCodigoSis() + "." + credencial.getVersion() + ".";
+        String vencido = org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "cifrar", "SIGEX3", datos + "1");
+        String vigente = org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "cifrar", "SIGEX3", datos + "4102444800");
+
+        assertThrows(QrEstudianteService.QrVencidoException.class, () -> service.validar(vencido));
+        assertEquals("202401234", service.validarParaReporteDeVencimiento(vencido));
+        assertThrows(IllegalArgumentException.class, () -> service.validarParaReporteDeVencimiento(vigente));
+        credencial.setRevocado(true);
+        assertThrows(IllegalArgumentException.class, () -> service.validarParaReporteDeVencimiento(vencido));
+    }
+
     private static String sha256(String texto) throws Exception {
         return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
                 .digest(texto.getBytes(java.nio.charset.StandardCharsets.UTF_8)));

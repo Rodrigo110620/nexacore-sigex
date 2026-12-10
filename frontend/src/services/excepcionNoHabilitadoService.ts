@@ -1,5 +1,7 @@
 import api from './api'
 
+export const SOLICITUD_HABILITACION = 'Se solicitó habilitación excepcional por certificado de Rectorado.'
+
 /** INCI-04: excepción de no habilitado en el reporte del examen (sesión actual). */
 export interface ExcepcionNoHabilitado {
   idExcepcion: number
@@ -15,6 +17,11 @@ export interface ExcepcionNoHabilitado {
   fechaHora: string
   /** El examen (en «Todos los exámenes» cada fila dice de cuál es). */
   idExamen?: number | null
+  habilitadaEn?: string | null
+}
+
+export async function habilitarPorExcepcion(idExamen: number, idExcepcion: number): Promise<void> {
+  await api.post(`/control-ingresos/examen/${idExamen}/excepciones-no-habilitado/${idExcepcion}/habilitar`)
 }
 
 /** BUG-G03: las excepciones de todos los exámenes que el usuario puede ver. */

@@ -25,6 +25,8 @@ public class Notificacion {
     /** La mesa de ayuda respondió la consulta de este usuario (va solo a él). */
     public static final String AYUDA_RESPONDIDA = "AYUDA_RESPONDIDA";
     public static final String QR_DUPLICADO = "QR_DUPLICADO";
+    public static final String QR_VENCIDO = "QR_VENCIDO";
+    public static final String IDENTIFICACION_DUPLICADA = "IDENTIFICACION_DUPLICADA";
     public static final String INTENTO_INGRESO = "INTENTO_INGRESO";
     public static final String AULA_INCORRECTA = "AULA_INCORRECTA";
     /** INCI-04: excepción registrada para un estudiante no habilitado. */

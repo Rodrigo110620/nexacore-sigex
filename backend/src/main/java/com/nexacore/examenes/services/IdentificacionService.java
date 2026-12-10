@@ -87,8 +87,15 @@ public class IdentificacionService {
     @Transactional(readOnly = true)
     public IdentificacionResponse identificarQr(Integer idExamen, String contenidoQr) {
         verificarExamen(idExamen);
-        String codigoSis = qrEstudianteService.validar(contenidoQr);
-        return responder(estudianteRepository.identificarPorCodigoSis(codigoSis, idExamen), "código QR", "");
+        String codigoSis;
+        boolean vencido = false;
+        try {
+            codigoSis = qrEstudianteService.validar(contenidoQr);
+        } catch (QrEstudianteService.QrVencidoException error) {
+            codigoSis = error.codigoSis();
+            vencido = true;
+        }
+        return responder(estudianteRepository.identificarPorCodigoSis(codigoSis, idExamen), "código QR", "", vencido);
     }
 
     /** Asignados al examen con el mismo PageResponse y límites de página que el listado de usuarios. */
@@ -182,11 +189,15 @@ public class IdentificacionService {
     }
 
     private IdentificacionResponse responder(Optional<EstudianteExamenFila> resultado, String campo, String valor) {
+        return responder(resultado, campo, valor, false);
+    }
+
+    private IdentificacionResponse responder(Optional<EstudianteExamenFila> resultado, String campo, String valor, boolean qrVencido) {
         EstudianteExamenFila fila = resultado.orElseThrow(() -> new EstudianteNoEncontradoException(campo, valor));
         IdentificacionResponse.Estado estado = estadoDe(fila);
         return new IdentificacionResponse(fila.idEstudiante(), fila.nombre(), fila.apellidos(), fila.codigoSis(), fila.ci(),
                 fila.carrera(), EstudianteService.fotoUrl(fila.idEstudiante(), fila.tieneFoto()), estado,
-                motivoDe(fila, estado), fila.condicion());
+                motivoDe(fila, estado), fila.condicion(), fila.fechaHoraIngreso() != null, qrVencido);
     }
 
     private EstudianteAsignadoResponse aAsignado(EstudianteExamenFila fila, String[] traslado, String aulaIngreso) {

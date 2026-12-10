@@ -13,6 +13,7 @@ import ResultadoEstudianteCard from '../../components/control/ResultadoEstudiant
 import EstudianteNoVinculadoModal from '../../components/control/EstudianteNoVinculadoModal'
 import VerificacionHabilitacionModal from '../../components/control/VerificacionHabilitacionModal'
 import QrInvalidoModal from '../../components/control/QrInvalidoModal'
+import ReporteQrDuplicadoModal from '../../components/control/ReporteQrDuplicadoModal'
 import useIdentificacion from '../../hooks/useIdentificacion'
 import useExamen from '../../hooks/useExamen'
 import useResumenesExamenes from '../../hooks/useResumenesExamenes'
@@ -23,6 +24,7 @@ import { obtenerContextoControl } from '../../services/controlIngresoService'
 import { isNetworkError, isOffline } from '../../utils/examFormUtils'
 import { tienePermiso } from '../../utils/permisos'
 import { contextoControlGuardado } from '../../services/controlOfflineService'
+import { ETIQUETA_METODO_IDENTIFICACION, type MetodoIdentificacionReporte } from '../../services/reporteQrDuplicadoService'
 
 const SIN_CONEXION_VERIFICAR =
   'Sin conexión a Internet: no se pudo verificar la habilitación del estudiante. No se confirma ningún estado; vuelve a presionar Continuar cuando recuperes la conexión.'
@@ -57,6 +59,7 @@ export default function IdentificacionPage() {
   const [errorVerificacion, setErrorVerificacion] = useState<{ para: EstudianteIdentificado; mensaje: string } | null>(null)
   const [errorContinuar, setErrorContinuar] = useState<string | null>(null)
   const [qrInvalidoOpen, setQrInvalidoOpen] = useState(false)
+  const [reporteQrOpen, setReporteQrOpen] = useState(false)
   const lecturaQrActual = useRef(0)
   useEffect(() => () => { lecturaQrActual.current += 1 }, [])
 
@@ -73,6 +76,7 @@ export default function IdentificacionPage() {
   const limpiarVerificacion = () => {
     lecturaQrActual.current += 1
     setModalVerificacionOpen(false)
+    setReporteQrOpen(false)
     setEstudianteVerificado(null)
     setAulaEstudiante(null)
     setErrorVerificacion(null)
@@ -102,10 +106,16 @@ export default function IdentificacionPage() {
 
   // HABILITADO y DESHABILITADO llegan como "encontrado"; NO_VINCULADO no permite continuar.
   const estudiante = busqueda.status === 'encontrado' ? busqueda.estudiante : null
+  const estudianteConIngreso = estudiante?.ingresoRegistrado ? estudiante : null
+  const qrVencido = busqueda.status === 'qr_vencido' ? busqueda : null
+  const estudianteIncidencia = qrVencido?.estudiante ?? estudianteConIngreso
+  const titular = estudianteIncidencia ? `${estudianteIncidencia.nombre} ${estudianteIncidencia.apellidos}` : ''
+  const metodoIdentificacion: MetodoIdentificacionReporte = tipo === 'qr' ? 'QR' : tipo === 'ci' ? 'CI' : 'CODIGO_SIS'
 
   const onContinuar = (estudianteSeleccionado: EstudianteIdentificado) => {
     setErrorContinuar(null)
-    navigate(`/dashboard/control-ingresos/${estudianteSeleccionado.idEstudiante}/${idExamen}?ingreso=${tipo === 'qr' ? 'normal' : 'manual'}`)
+    const ingreso = tipo === 'qr' ? 'normal' : `manual&identificacion=${metodoIdentificacion}`
+    navigate(`/dashboard/control-ingresos/${estudianteSeleccionado.idEstudiante}/${idExamen}?ingreso=${ingreso}`)
   }
 
   // Continuar siempre pasa por la verificación de habilitación (ACCS-03/04), consultada otra vez al servidor.
@@ -158,6 +168,7 @@ export default function IdentificacionPage() {
     if (restante > 0) await new Promise<void>((resolver) => setTimeout(resolver, restante))
     if (lectura !== lecturaQrActual.current) return
     if (resultado === 'invalido') { sonar('denegado'); setQrInvalidoOpen(true) }
+    if (resultado === 'vencido') sonar('denegado')
   }
   const [conSonido, setConSonido] = useState(sonidoActivo)
 
@@ -215,6 +226,24 @@ export default function IdentificacionPage() {
                 )}
                 {busqueda.status === 'loading' && <p>Buscando…</p>}
                 {estudiante && <ResultadoEstudianteCard estudiante={estudiante} />}
+                {estudianteIncidencia && (
+                  <section className="rounded-md border border-red-200 bg-red-50 p-3 text-red-900">
+                    {qrVencido && <p className="mb-1 font-semibold">Código QR vencido</p>}
+                    <p>{tipo === 'qr' ? 'Este QR' : `El ${ETIQUETA_METODO_IDENTIFICACION[metodoIdentificacion]} consultado`} pertenece a <strong>{titular}</strong>.</p>
+                    <p className="mt-1">{qrVencido
+                      ? 'Pide al estudiante que actualice su QR.'
+                      : 'Su ingreso a este examen ya está registrado.'}</p>
+                    {puedeContinuar && estudianteIncidencia.estado !== 'NO_VINCULADO' && (
+                      <>
+                        <p className="mt-1">Si otra persona presentó el {ETIQUETA_METODO_IDENTIFICACION[metodoIdentificacion]}, reporta la incidencia.</p>
+                        <button type="button" onClick={() => setReporteQrOpen(true)}
+                          className="mt-3 min-h-9 rounded-md border border-red-700 bg-white px-3 font-semibold text-red-800 hover:bg-red-100">
+                          Reportar incidencia
+                        </button>
+                      </>
+                    )}
+                  </section>
+                )}
                 {(busqueda.status === 'no_encontrado' || busqueda.status === 'error') && (
                   <p role="alert" className="text-[#B91C1C]">{busqueda.mensaje}</p>
                 )}
@@ -235,11 +264,11 @@ export default function IdentificacionPage() {
                   type="button"
                   disabled={!estudiante || !puedeContinuar || verificando}
                   aria-busy={verificando}
-                  onClick={() => void manejarContinuar()}
+                  onClick={() => estudianteConIngreso ? onContinuar(estudianteConIngreso) : void manejarContinuar()}
                   title={!puedeContinuar ? 'Se requiere el rol ADMIN, CONTROL o DOCENTE para continuar' : undefined}
                   className="inline-flex h-9 items-center gap-2 rounded-md bg-[#0439D9] px-3.5 text-sm font-semibold text-white hover:bg-[#032db0] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:px-4"
                 >
-                  Continuar
+                  {estudianteConIngreso ? 'Ver ingreso registrado' : 'Continuar'}
                   <ArrowRight size={15} aria-hidden="true" />
                 </button>
               </div>
@@ -274,6 +303,10 @@ export default function IdentificacionPage() {
                 />
               )}
               {qrInvalidoOpen && <QrInvalidoModal onReintentar={cambiarEstudiante} />}
+              {reporteQrOpen && estudianteIncidencia && (
+                <ReporteQrDuplicadoModal idExamen={idExamen} idEstudianteQr={estudianteIncidencia.idEstudiante}
+                  titularQr={titular} qrVencido={qrVencido?.contenido} metodoIdentificacion={metodoIdentificacion} onClose={cambiarEstudiante} />
+              )}
             </div>
           ) : (
             <p className="p-6 text-sm text-[#B91C1C]">El examen indicado no es válido.</p>

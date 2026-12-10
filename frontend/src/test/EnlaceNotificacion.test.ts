@@ -9,7 +9,7 @@ const aviso = (tipo: string, extra: Partial<Notificacion> = {}): Notificacion =>
 
 describe('Al tocar una notificación lleva directo al caso', () => {
   it('intentos, aula incorrecta y QR duplicado: pestaña Intentos con el estudiante y la hora', () => {
-    for (const tipo of ['INTENTO_INGRESO', 'AULA_INCORRECTA', 'QR_DUPLICADO']) {
+    for (const tipo of ['INTENTO_INGRESO', 'AULA_INCORRECTA', 'QR_DUPLICADO', 'QR_VENCIDO', 'IDENTIFICACION_DUPLICADA']) {
       expect(enlaceNotificacion(aviso(tipo))).toBe('/dashboard/control/4/informacion?estudiante=8&pestana=intentos&hora=2026-11-12T19%3A18')
     }
   })

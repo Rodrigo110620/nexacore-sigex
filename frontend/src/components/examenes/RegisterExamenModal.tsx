@@ -23,7 +23,7 @@ import {
 } from '../../types/examen.types'
 import { crearAmbiente, listarAmbientes, listarAmbientesConDisponibilidad, type AmbienteDto } from '../../services/ambienteService'
 import PersonalControlRegistro from './PersonalControlRegistro'
-import { crearExamen, crucesDeEstudiantes, type CruceEstudianteDto, type ModoReparto, type TipoExamen } from '../../services/examenService'
+import { crearExamen, crucesDeEstudiantes, validarHorarioRegistro, type CruceEstudianteDto, type ModoReparto, type TipoExamen } from '../../services/examenService'
 import { TIPOS_EXAMEN, textoTipoExamen } from '../../utils/examenFormat'
 import {
   detalleAmbiente,
@@ -55,7 +55,7 @@ import AsignaturaAutocomplete from './AsignaturaAutocomplete'
 import { gruposDeMateria, type GrupoDto } from '../../services/materiaService'
 import DocenteAutocomplete from './DocenteAutocomplete'
 import AulasAdicionalesEditor from './AulasAdicionalesEditor'
-import HoraSelector from './HoraSelector'
+import HoraSelector, { HORA_ULTIMO_INICIO } from './HoraSelector'
 import { ahoraServidorMs } from '../../services/tiempoService'
 import { ConfirmDiscardDialog, NormaTexto, OfflineDialog } from './ExamFormDialogs'
 import { useAuth } from '../../context/AuthContext'
@@ -247,11 +247,41 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
         .catch(() => { /* silencioso: ya tenemos la lista base */ })
     }, 400)
     return () => { cancelled = true; window.clearTimeout(handle) }
-  }, [form.fecha, form.horaInicio, form.horaFin, idMateria, idDocente])
+  }, [form.fecha, form.horaInicio, form.horaFin, idMateria, idDocente, recargaAmbientes])
 
   if (!isOpen) return null
 
   const duracion = minutesBetween(form.horaInicio, form.horaFin)
+  const minimoInicio = horaMinimaInicio(form.fecha, new Date(ahoraServidorMs()))
+  const { fecha, horaInicio } = form
+  const claveHorario = isOpen && step >= 2 && idMateria && fecha && duracion !== null
+    ? `${idMateria}|${idDocente ?? ''}|${idParalelo ?? ''}|${fecha}|${horaInicio}|${duracion}` : null
+  const [revisionHorario, setRevisionHorario] = useState<{
+    clave: string
+    estado: 'libre' | 'conflicto' | 'sin_verificar'
+    mensaje?: string
+  } | null>(null)
+  useEffect(() => {
+    if (!claveHorario || !idMateria || duracion === null) return
+    const consulta = new AbortController()
+    const timer = window.setTimeout(() => {
+      void validarHorarioRegistro({ idMateria, idDocente, idParalelo, fecha, horaInicio, duracionMinutos: duracion }, consulta.signal)
+        .then(() => {
+          if (!consulta.signal.aborted) setRevisionHorario({ clave: claveHorario, estado: 'libre' })
+        })
+        .catch((error: unknown) => {
+          if (consulta.signal.aborted) return
+          const respuesta = (error as { response?: { status: number; data?: { mensaje?: string } } }).response
+          setRevisionHorario(respuesta?.status === 409
+            ? { clave: claveHorario, estado: 'conflicto', mensaje: respuesta.data?.mensaje ?? 'Ya hay un examen en ese horario.' }
+            : { clave: claveHorario, estado: 'sin_verificar' })
+        })
+    }, 250)
+    return () => { window.clearTimeout(timer); consulta.abort() }
+  }, [claveHorario, idMateria, idDocente, idParalelo, fecha, horaInicio, duracion])
+  const horarioVigente = claveHorario && revisionHorario?.clave === claveHorario ? revisionHorario : null
+  const consultandoHorario = Boolean(claveHorario && !horarioVigente)
+  const conflictoHorario = horarioVigente?.estado === 'conflicto' ? horarioVigente.mensaje : null
   const crucesVigentes = cruces && cruces.clave === claveCruces ? cruces.lista : []
   const ambienteSeleccionado = ambientes.find((a) => String(a.id) === form.idAmbiente)
   // Si el aula principal pasa a ser una de las adicionales, deja de contarse dos veces.
@@ -385,6 +415,7 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
     }
     // BUG 3 (2.º test run): las aulas sin aforo o ocupadas se corrigen en el paso 2, no al final.
     if (step === 2) {
+      if (consultandoHorario || conflictoHorario) return
       const problema = problemaDeAulas()
       if (problema) {
         setGeneralError(problema)
@@ -407,7 +438,7 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
       goNext()
       return
     }
-    if (submittingRef.current || success) return
+    if (submittingRef.current || success || consultandoHorario || conflictoHorario) return
     if (isOffline()) {
       setOfflineOpen(true)
       return
@@ -768,8 +799,8 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
                     label="Hora de inicio"
                     value={form.horaInicio}
                     error={errors.horaInicio}
-                    minimo={horaMinimaInicio(form.fecha, new Date(ahoraServidorMs()))}
-                    maximo="21:40"
+                    minimo={minimoInicio}
+                    maximo={HORA_ULTIMO_INICIO}
                     onChange={(v) => handleChange('horaInicio', v)}
                   />
                   {errors.horaInicio && (
@@ -785,7 +816,7 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
                     label="Hora de fin"
                     value={form.horaFin}
                     error={errors.horaFin}
-                    minimo={horaMinimaFin(form.horaInicio)}
+                    minimo={horaMinimaFin(form.horaInicio, minimoInicio)}
                     onChange={(v) => handleChange('horaFin', v)}
                   />
                   {duracion !== null && (
@@ -798,6 +829,11 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
                 </div>
               </div>
 
+              {consultandoHorario && <p role="status" className="mt-2 text-xs text-[#627A9B]">Comprobando si ya hay otro examen en ese horario…</p>}
+              {conflictoHorario && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">{conflictoHorario}</p>}
+              {horarioVigente?.estado === 'sin_verificar' && (
+                <p className="mt-2 text-xs text-amber-800">No se pudo comprobar el horario. SIGEX volverá a comprobarlo al guardar.</p>
+              )}
               <div className="mt-3">
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                   <label className="block text-xs font-medium text-[#011140]" htmlFor="ambiente-buscar">
@@ -807,7 +843,7 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
                     {sinSolapamientoUi && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
                         <Check size={12} aria-hidden="true" />
-                        Sin solapamiento detectado
+                        Aula disponible
                       </span>
                     )}
                     {ambienteOcupado && (
@@ -976,12 +1012,12 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
                   idPrincipal={form.idAmbiente}
                   value={adicionalesVigentes}
                   onChange={(ids) => { setAulasAdicionales(ids); setDirty(true) }}
-                  esAdmin={esAdmin}
                   modoReparto={modoReparto}
                   onModoRepartoChange={(modo) => { setModoReparto(modo); setDirty(true) }}
-                  onAforoGuardado={(actualizado) => setAmbientes((prev) => prev.map((a) => (
-                    a.id === actualizado.id ? { ...a, capacidad: actualizado.capacidad } : a
-                  )))}
+                  onAforoGuardado={(actualizado) => {
+                    setAmbientes((prev) => prev.map((a) => a.id === actualizado.id ? { ...a, capacidad: actualizado.capacidad } : a))
+                    setRecargaAmbientes((n) => n + 1)
+                  }}
                 />
               </div>
             </section>
@@ -1231,6 +1267,7 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
                   key="siguiente"
                   type="button"
                   onClick={goNext}
+                  disabled={step === 2 && (consultandoHorario || Boolean(conflictoHorario))}
                   className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-[#0439D9] px-4 py-3 text-sm font-bold text-white shadow-md shadow-[#0439D9]/20 transition-colors hover:bg-[#0027a2] sm:w-auto sm:px-6 sm:py-2.5"
                 >
                   Siguiente paso
@@ -1240,7 +1277,7 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
                 <button
                   key="registrar"
                   type="submit"
-                  disabled={saving || success}
+                  disabled={saving || success || consultandoHorario || Boolean(conflictoHorario)}
                   className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#0439D9] px-4 py-3 text-sm font-bold text-white shadow-md shadow-[#0439D9]/20 transition-colors hover:bg-[#0027a2] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:px-5 sm:py-2.5"
                 >
                   {saving ? (

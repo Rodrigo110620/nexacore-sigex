@@ -70,6 +70,23 @@ public class ExamenController {
         return ResponseEntity.status(HttpStatus.CREATED).body(examenService.crear(request));
     }
 
+    @PreAuthorize("@permisos.tiene(authentication, 'EXAMENES_GESTIONAR_PROPIOS')")
+    @GetMapping("/validar-horario-registro")
+    public ResponseEntity<Void> validarHorarioRegistro(
+            @org.springframework.web.bind.annotation.RequestParam Integer idMateria,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Integer idDocente,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Integer idParalelo,
+            @org.springframework.web.bind.annotation.RequestParam
+            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+            java.time.LocalDate fecha,
+            @org.springframework.web.bind.annotation.RequestParam
+            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.TIME)
+            java.time.LocalTime horaInicio,
+            @org.springframework.web.bind.annotation.RequestParam int duracionMinutos) {
+        examenService.validarHorarioRegistro(idMateria, idDocente, idParalelo, fecha, horaInicio, duracionMinutos);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Actualizar examen", description = "Modifica datos del examen (fecha, hora, ambiente y normas). "
             + "ADMIN cualquiera; DOCENTE solo los suyos, y el examen sigue a su nombre.")
     @PreAuthorize("@examenAccesoService.puedeEditar(#idExamen, authentication)")

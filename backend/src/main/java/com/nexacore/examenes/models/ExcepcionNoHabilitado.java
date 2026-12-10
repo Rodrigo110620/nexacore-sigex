@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "excepcion_no_habilitado")
 public class ExcepcionNoHabilitado {
+    public static final String SOLICITUD_HABILITACION = "Se solicitó habilitación excepcional por certificado de Rectorado.";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -54,4 +55,7 @@ public class ExcepcionNoHabilitado {
     /** Hora del servidor: la asigna la base al insertar. */
     @Column(name = "fecha_hora", nullable = false, insertable = false, updatable = false)
     private LocalDateTime fechaHora;
+
+    @Column(name = "habilitada_en")
+    private LocalDateTime habilitadaEn;
 }

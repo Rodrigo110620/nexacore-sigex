@@ -80,6 +80,17 @@ export async function listarMisExamenes(idPeriodo?: number): Promise<ExamenDto[]
 }
 
 /** Estudiante del grupo que ya tiene otro examen que se cruza con el horario elegido (solo aviso). */
+export async function validarHorarioRegistro(params: {
+  idMateria: number
+  idDocente: number | null
+  idParalelo: number | null
+  fecha: string
+  horaInicio: string
+  duracionMinutos: number
+}, signal: AbortSignal): Promise<void> {
+  await api.get('/examenes/validar-horario-registro', { params, signal })
+}
+
 export interface CruceEstudianteDto {
   idEstudiante: number
   codigoSis: string | null

@@ -54,7 +54,7 @@ import {
 import AsignaturaAutocomplete from './AsignaturaAutocomplete'
 import DocenteAutocomplete from './DocenteAutocomplete'
 import EstudianteNormaAutocomplete, { type OpcionEstudiante } from './EstudianteNormaAutocomplete'
-import HoraSelector from './HoraSelector'
+import HoraSelector, { HORA_ULTIMO_INICIO } from './HoraSelector'
 import { ahoraServidorMs } from '../../services/tiempoService'
 import { ConfirmDiscardDialog, NormaTexto, OfflineDialog } from './ExamFormDialogs'
 import FechaInput from './FechaInput'
@@ -279,11 +279,12 @@ export default function EditExamenModal({ isOpen, examen, onClose, onSuccess }: 
         .catch(() => { /* silencioso */ })
     }, 400)
     return () => { cancelled = true; window.clearTimeout(handle) }
-  }, [form.fecha, form.horaInicio, form.horaFin, examen])
+  }, [form.fecha, form.horaInicio, form.horaFin, examen, recargaAmbientes])
 
   if (!isOpen || !examen) return null
 
   const duracion = minutesBetween(form.horaInicio, form.horaFin)
+  const minimoInicio = horaMinimaInicio(form.fecha, new Date(ahoraServidorMs()))
   const ambienteSeleccionado = ambientes.find((a) => String(a.id) === form.idAmbiente)
   // Si el aula principal pasa a ser una de las adicionales, deja de contarse dos veces.
   const adicionalesVigentes = aulasAdicionales.filter((idAula) => String(idAula) !== form.idAmbiente)
@@ -636,8 +637,8 @@ export default function EditExamenModal({ isOpen, examen, onClose, onSuccess }: 
                     label="Hora de inicio"
                     value={form.horaInicio}
                     error={errors.horaInicio}
-                    minimo={horaMinimaInicio(form.fecha, new Date(ahoraServidorMs()))}
-                    maximo="21:40"
+                    minimo={minimoInicio}
+                    maximo={HORA_ULTIMO_INICIO}
                     onChange={(v) => handleChange('horaInicio', v)}
                   />
                   {errors.horaInicio && <p className="mt-1 text-[10px] text-red-500">{errors.horaInicio}</p>}
@@ -651,7 +652,7 @@ export default function EditExamenModal({ isOpen, examen, onClose, onSuccess }: 
                     label="Hora de fin"
                     value={form.horaFin}
                     error={errors.horaFin}
-                    minimo={horaMinimaFin(form.horaInicio)}
+                    minimo={horaMinimaFin(form.horaInicio, minimoInicio)}
                     onChange={(v) => handleChange('horaFin', v)}
                   />
                   {duracion !== null && <p className="mt-1 text-[10px] text-gray-500">{duracion} minutos</p>}
@@ -800,12 +801,12 @@ export default function EditExamenModal({ isOpen, examen, onClose, onSuccess }: 
                   idPrincipal={form.idAmbiente}
                   value={adicionalesVigentes}
                   onChange={(ids) => { setAulasAdicionales(ids); setDirty(true) }}
-                  esAdmin={esAdmin}
                   modoReparto={modoReparto}
                   onModoRepartoChange={(modo) => { setModoReparto(modo); setDirty(true) }}
-                  onAforoGuardado={(actualizado) => setAmbientes((prev) => prev.map((a) => (
-                    a.id === actualizado.id ? { ...a, capacidad: actualizado.capacidad } : a
-                  )))}
+                  onAforoGuardado={(actualizado) => {
+                    setAmbientes((prev) => prev.map((a) => a.id === actualizado.id ? { ...a, capacidad: actualizado.capacidad } : a))
+                    setRecargaAmbientes((n) => n + 1)
+                  }}
                 />
               </div>
             </section>

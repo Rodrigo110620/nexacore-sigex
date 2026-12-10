@@ -1,16 +1,12 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
-  CalendarClock,
   Camera,
-  CircleAlert,
   Eye,
   FileText,
-  IdCard,
   ShieldCheck,
   TriangleAlert,
-  UserRound,
   X,
   ChevronDown,
   ChevronUp,
@@ -33,9 +29,12 @@ import {
 } from "../../services/reporteQrDuplicadoConsultaService";
 import useEnVivo from "../../hooks/useEnVivo";
 import ExpulsionesReporte from "../../components/control/ExpulsionesReporte";
+import { ETIQUETA_METODO_IDENTIFICACION } from "../../services/reporteQrDuplicadoService";
 import ExcepcionesNoHabilitadoReporte from "../../components/control/ExcepcionesNoHabilitadoReporte";
 import TablePagination from "../../components/users/TablePagination";
 import { fechaHoraNumerica, formatFecha } from "../../utils/examenFormat";
+import { AuthContext } from "../../context/authContextObjeto";
+import { tienePermiso } from "../../utils/permisos";
 
 type PestañaIngreso = "intentos" | "autorizados" | "excepciones";
 
@@ -46,6 +45,8 @@ const POR_PAGINA = 10;
 const RESALTADO = " ring-2 ring-[#F59E0B]";
 
 export default function InformacionIngresoPage() {
+  const auth = useContext(AuthContext);
+  const puedeExpulsar = auth !== null && tienePermiso(auth, "EXPULSAR_TODOS", "EXPULSAR_PROPIOS");
   const idExamen = Number(useParams().idExamen);
   const idValido = Number.isInteger(idExamen) && idExamen > 0;
   const examen = useExamen(idExamen);
@@ -61,7 +62,7 @@ export default function InformacionIngresoPage() {
   const [reportes, setReportes] = useState<ReporteQrDuplicado[] | null>(null);
   const [reporteAbierto, setReporteAbierto] =
     useState<ReporteQrDuplicado | null>(null);
-  const [fotoReporte, setFotoReporte] = useState<string | null>(null);
+  const [fotoReporte, setFotoReporte] = useState<string | null>();
   const [resultadoCarga, setResultadoCarga] = useState<{
     idExamen: number;
     estado: "error" | "listo";
@@ -131,8 +132,11 @@ export default function InformacionIngresoPage() {
     let vigente = true,
       url: string | null = null;
     obtenerFotoReporteQr(idExamen, reporteAbierto.idReporte).then((valor) => {
+      if (!vigente) { URL.revokeObjectURL(valor); return; }
       url = valor;
-      if (vigente) setFotoReporte(valor);
+      setFotoReporte(valor);
+    }).catch(() => {
+      if (vigente) setFotoReporte(null);
     });
     return () => {
       vigente = false;
@@ -186,7 +190,17 @@ export default function InformacionIngresoPage() {
   const documentoPresentado = extraerDetalle("Documento presentado:");
   const motivoObservado = extraerDetalle("Qué no coincide:");
   const verificacionRealizada = extraerDetalle("Verificación realizada:");
+  const marcadorObservacion = "\nObservación adicional:";
+  const inicioObservacion = detalleReporte.indexOf(marcadorObservacion);
+  const observacionAdicional = inicioObservacion < 0
+    ? ""
+    : detalleReporte.slice(inicioObservacion + marcadorObservacion.length).trim();
   const sinCarnet = reporteAbierto ? !reporteAbierto.presentoCarnet : false;
+  const idTitular = reporteAbierto?.idEstudianteQr;
+  const enlaceExpulsion = puedeExpulsar && reporteAbierto && idTitular
+    && reporteAbierto.estado !== "PRUEBA" && (reporteAbierto.metodoIdentificacion ?? "QR") === "QR"
+    && (!reporteAbierto.qrVencido || ingresosAutorizados.some((registro) => registro.idEstudiante === idTitular))
+    ? `/dashboard/control/${idExamen}?estudiante=${idTitular}` : null;
   const resultadoPrincipal = sinCarnet
     ? "La persona no presentó su carnet."
     : motivoObservado === "Foto no coincide."
@@ -330,10 +344,13 @@ export default function InformacionIngresoPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="font-semibold text-[#20242A]">
-                            Incidencia reportada
+                            {reporte.qrVencido ? "QR vencido reportado" : "Incidencia reportada"}
                           </p>
                           <p className="mt-0.5 text-xs text-red-700">
                             Presentado por {reporte.nombresPresentado}
+                          </p>
+                          <p className="mt-1 text-xs text-[#627A9B]">
+                            Identificación por {ETIQUETA_METODO_IDENTIFICACION[reporte.metodoIdentificacion ?? "QR"]}
                           </p>
                           <p className="mt-1 text-xs text-[#627A9B]">
                             {fechaHora(reporte.fechaHora)} ·{" "}
@@ -348,7 +365,7 @@ export default function InformacionIngresoPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            setFotoReporte(null);
+                            setFotoReporte(undefined);
                             setReporteAbierto(reporte);
                           }}
                           className="inline-flex shrink-0 items-center gap-1 rounded-md border-2 border-[#0439D9] bg-white px-3 py-1.5 text-xs font-semibold text-[#0439D9]"
@@ -361,7 +378,7 @@ export default function InformacionIngresoPage() {
                   ))}
                 </div>
                 <TablePagination page={paginaReportes} pageSize={POR_PAGINA} totalRecords={reportes?.length ?? 0}
-                  totalPages={Math.ceil((reportes?.length ?? 0) / POR_PAGINA)} onPageChange={cambiarPagina("reportes")} itemLabel="QR duplicados" />
+                  totalPages={Math.ceil((reportes?.length ?? 0) / POR_PAGINA)} onPageChange={cambiarPagina("reportes")} itemLabel="reportes de identificación" />
                 <ul
                   aria-label="Intentos no autorizados"
                   className="mt-3 space-y-3"
@@ -498,161 +515,73 @@ export default function InformacionIngresoPage() {
           aria-modal="true"
           aria-label="Detalles de incidencia"
         >
-          <section className="max-h-[94vh] w-full max-w-[690px] overflow-y-auto rounded-[22px] border border-white/80 bg-white shadow-[0_26px_80px_rgba(26,38,65,.16)]">
-            <header className="flex items-center justify-between border-b border-[#EDF0F4] px-6 py-5 sm:px-7">
-              <div className="flex items-center gap-3">
-                <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#FFF0F2] text-[#CE273A]">
-                  <TriangleAlert size={21} />
-                </span>
-                <div>
-                  <p className="text-[10px] font-bold tracking-[.15em] text-[#8792A3]">
-                    CONTROL DE IDENTIDAD
-                  </p>
-                  <h2 className="text-xl font-bold tracking-tight text-[#172235]">
-                    Detalle de incidencia
-                  </h2>
-                </div>
-              </div>
+          <section className="grid max-h-[calc(100dvh-2rem)] w-full max-w-lg grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-xl bg-white shadow-xl">
+            <header className="flex items-center justify-between gap-2 border-b border-[#EDF0F4] px-4 py-2.5">
+              <h2 className="text-base font-bold text-[#172235]">
+                {reporteAbierto.qrVencido ? "Incidencia de QR vencido" : "Detalle de incidencia"}
+              </h2>
               <button
-                className="grid h-9 w-9 place-items-center rounded-lg text-[#718096] transition hover:bg-[#F2F5FA] hover:text-[#172235]"
+                type="button"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#718096] hover:bg-[#F2F5FA]"
                 aria-label="Cerrar detalles"
                 onClick={() => setReporteAbierto(null)}
               >
                 <X size={18} />
               </button>
             </header>
-            <div className="space-y-5 p-6 text-sm sm:p-7">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div
-                  className={`flex items-center gap-3 rounded-xl border p-4 ${reporteAbierto.estado === "PRUEBA" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-[#CDEDE0] bg-[#F6FFFA] text-[#087656]"}`}
-                >
-                  <ShieldCheck size={20} className="shrink-0" />
-                  <span className="text-sm font-bold">
-                    {reporteAbierto.estado === "PRUEBA"
-                      ? "Dato de prueba / no válido"
-                      : "Pendiente de revisión"}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 rounded-xl border border-[#D9E4FB] bg-[#F5F8FF] p-4 text-[#1A3159]">
-                  <FileText size={20} className="shrink-0 text-[#315BD5]" />
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-[#73839D]">
-                      Tipo de incidencia
-                    </p>
-                    <p className="text-sm font-bold">
-                      Observación en la verificación de identidad
-                    </p>
-                  </div>
-                </div>
-              </div>
+            <div className="space-y-3 overflow-y-auto px-4 py-3 text-sm">
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 break-words text-xs text-[#44546D]">
+                <div><dt>Estudiante identificado</dt><dd className="font-bold">{reporteAbierto.estudianteQr}</dd></div>
+                <div><dt>Identificación por</dt><dd className="font-bold">{ETIQUETA_METODO_IDENTIFICACION[reporteAbierto.metodoIdentificacion ?? "QR"]}</dd></div>
+                <div><dt>Persona que lo presentó</dt><dd className="font-bold">{reporteAbierto.nombresPresentado}</dd></div>
+                <div><dt>Documento</dt><dd className="font-bold">
+                  {sinCarnet ? "No presentó carnet" : reporteAbierto.ciPresentado?.trim() || "CI no registrado"}
+                </dd></div>
+                {reporteAbierto.codigoSisPresentado && (
+                  <div><dt>Código SIS dictado</dt><dd className="font-bold">{reporteAbierto.codigoSisPresentado}</dd></div>
+                )}
+              </dl>
 
-              <section className="flex items-start gap-3 rounded-xl border border-[#F3B8C0] bg-[#FFF5F6] p-4 text-[#B61F35]">
-                <CircleAlert className="mt-0.5 shrink-0" size={23} />
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wide text-[#8A7380]">
-                    Resultado de la verificación
-                  </p>
-                  <p className="mt-1 text-base font-bold leading-6">
-                    {resultadoPrincipal}
-                  </p>
-                  <p className="mt-1 text-sm leading-5 text-[#876270]">
-                    {sinCarnet
-                      ? "El personal dejó constancia de que no se contó con el documento al momento del control."
-                      : "Se registró la observación para su revisión; este reporte no confirma una suplantación."}
-                  </p>
-                </div>
+              <section className="space-y-1 rounded-lg border border-[#DDE6F2] p-2.5 text-xs text-[#44546D]">
+                <p className="font-bold text-[#B61F35]">{resultadoPrincipal}</p>
+                {documentoPresentado && !sinCarnet && <p><b>Documento revisado</b> {documentoPresentado}</p>}
+                {motivoObservado && <p><b>Observación detectada</b> {motivoObservado}</p>}
+                {verificacionRealizada && <p><b>Verificación realizada</b> {verificacionRealizada}</p>}
+                {observacionAdicional && (
+                  <p className="whitespace-pre-wrap break-words"><b>Observación adicional</b><br />{observacionAdicional}</p>
+                )}
               </section>
-
-              <section className="overflow-hidden rounded-xl border border-[#DDE6F2] bg-white">
-                <div className="flex items-center gap-3 border-b border-[#E8EDF4] bg-[#F7F9FC] px-4 py-3">
-                  <UserRound size={19} className="text-[#315BD5]" />
-                  <p className="text-sm font-bold text-[#172235]">Información de la persona</p>
-                </div>
-                <div className="grid gap-4 p-4 sm:grid-cols-2 sm:divide-x sm:divide-[#DCE4EF] sm:px-6">
-                  <p>
-                    <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#71819A]">
-                      Nombre
-                    </span>
-                    <b className="text-[15px] font-semibold text-[#172235]">
-                      {reporteAbierto.nombresPresentado}
-                    </b>
-                  </p>
-                  <p className="sm:pl-6">
-                    <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#71819A]">
-                      Documento
-                    </span>
-                    <b
-                      className={`flex items-center gap-2 text-[15px] font-semibold ${sinCarnet ? "text-[#C62035]" : "text-[#172235]"}`}
-                    >
-                      <IdCard size={17} />
-                      {sinCarnet
-                        ? "No presentó carnet"
-                        : reporteAbierto.ciPresentado?.trim() || "CI no registrado"}
-                    </b>
-                  </p>
-                  {reporteAbierto.codigoSisPresentado && (
-                    <p>
-                      <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#71819A]">
-                        Código SIS dictado
-                      </span>
-                      <b className="text-[15px] font-semibold text-[#172235]">
-                        {reporteAbierto.codigoSisPresentado}
-                      </b>
-                    </p>
-                  )}
-                </div>
-              </section>
-
-              <section className="overflow-hidden rounded-xl border border-[#DDE6F2] bg-[#FCFDFF]">
-                <div className="flex items-center gap-3 border-b border-[#E8EDF4] bg-[#F7F9FC] px-4 py-3">
-                  <ShieldCheck size={19} className="text-[#315BD5]" />
-                  <p className="text-sm font-bold text-[#172235]">Detalle de verificación</p>
-                </div>
-                <ol className="space-y-3 p-5">
-                  <li className="flex gap-3">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAF0FF] text-xs font-bold text-[#315BD5]">1</span>
-                    <p className="pt-0.5 text-[13px] leading-6 text-[#44546D]"><b>Documento revisado:</b> {sinCarnet ? "No presentó carnet." : documentoPresentado ?? "Carnet de identidad."}</p>
-                  </li>
-                  <li className="flex gap-3">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAF0FF] text-xs font-bold text-[#315BD5]">2</span>
-                    <p className="pt-0.5 text-[13px] leading-6 text-[#44546D]"><b>Observación detectada:</b> {sinCarnet ? "No presentó carnet." : motivoObservado ?? "Se registró una observación durante el control."}</p>
-                  </li>
-                  <li className="flex gap-3">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EAF0FF] text-xs font-bold text-[#315BD5]">3</span>
-                    <p className="pt-0.5 text-[13px] leading-6 text-[#44546D]"><b>Verificación realizada:</b> {sinCarnet ? "El personal dejó constancia de la ausencia del carnet." : verificacionRealizada ?? "Registrada por personal de control de ingreso."}</p>
-                  </li>
-                </ol>
-              </section>
-
-              <div className="grid items-center gap-3 rounded-xl bg-[#F5F7FB] px-5 py-4 text-sm text-[#627A9B] sm:grid-cols-2 sm:divide-x sm:divide-[#DCE4EF]">
-                <p className="flex items-center gap-3">
-                  <CalendarClock size={18} className="text-[#315BD5]" />
-                  {fechaHora(reporteAbierto.fechaHora)}
-                </p>
-                <p className="flex items-center gap-3 sm:pl-6">
-                  <UserRound size={18} className="text-[#315BD5]" />
-                  Registrado por {reporteAbierto.personalControl}
-                </p>
-              </div>
 
               <section>
-                <p className="mb-2 flex items-center gap-2 text-xs font-bold text-[#172235]">
-                  <Camera size={16} className="text-[#315BD5]" />
+                <p className="mb-1 flex items-center gap-1.5 text-xs font-bold text-[#172235]">
+                  <Camera size={15} className="text-[#315BD5]" />
                   Fotografía de evidencia
                 </p>
                 {fotoReporte ? (
-                  <img
-                    src={fotoReporte}
-                    alt="Evidencia del reporte"
-                    className="max-h-72 w-full rounded-xl border border-[#DDE6F2] bg-[#F7F9FC] object-contain"
-                  />
+                  <img src={fotoReporte} alt="Evidencia del reporte"
+                    className="max-h-44 w-full rounded-lg border border-[#DDE6F2] bg-[#F7F9FC] object-contain" />
                 ) : (
-                  <p className="rounded-xl border border-dashed border-[#D3DDEA] bg-[#F7F9FC] p-5 text-center text-xs text-[#627A9B]">
-                    Cargando fotografía…
+                  <p className="rounded-lg border border-dashed border-[#D3DDEA] p-3 text-center text-xs text-[#627A9B]">
+                    {fotoReporte === null ? "No se pudo cargar la fotografía." : "Cargando fotografía."}
                   </p>
                 )}
               </section>
+              <p className="text-xs text-[#627A9B]">
+                {fechaHora(reporteAbierto.fechaHora)} · Registrado por {reporteAbierto.personalControl}
+              </p>
             </div>
+            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EDF0F4] px-4 py-2.5">
+              <span className="text-xs font-semibold text-[#44546D]">
+                {reporteAbierto.estado === "PRUEBA" ? "Dato de prueba / no válido"
+                  : reporteAbierto.estado === "REVISADO" ? "Revisado" : "Pendiente de revisión"}
+              </span>
+              {enlaceExpulsion && (
+                <Link to={enlaceExpulsion}
+                  className="inline-flex min-h-10 items-center rounded-lg border border-[#B91C34] bg-white px-3 text-xs font-semibold text-[#B91C34] hover:bg-red-50">
+                  Ir a expulsar
+                </Link>
+              )}
+            </footer>
           </section>
         </div>
       )}

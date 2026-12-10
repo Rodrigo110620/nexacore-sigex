@@ -1,14 +1,18 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import RegisterExamenModal from '../components/examenes/RegisterExamenModal'
 import type { ExamenDto } from '../services/examenService'
+import { crearExamen, validarHorarioRegistro } from '../services/examenService'
 import { materiaYGrupo } from '../utils/examenFormat'
 
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ nombre: 'Ana Rojas', isAdmin: false, roles: ['DOCENTE'], permisos: ['EXAMENES_GESTIONAR_PROPIOS'] }),
 }))
-vi.mock('../services/examenService', () => ({ listarExamenes: vi.fn(), crearExamen: vi.fn(), crucesDeEstudiantes: vi.fn().mockResolvedValue([]) }))
+vi.mock('../services/examenService', () => ({
+  listarExamenes: vi.fn(), crearExamen: vi.fn(), crucesDeEstudiantes: vi.fn().mockResolvedValue([]),
+  validarHorarioRegistro: vi.fn().mockResolvedValue(undefined),
+}))
 vi.mock('../services/ambienteService', () => ({
   listarAmbientes: vi.fn().mockResolvedValue([]), listarAmbientesConDisponibilidad: vi.fn().mockResolvedValue([]), crearAmbiente: vi.fn(),
 }))
@@ -25,6 +29,27 @@ const base: ExamenDto = {
 }
 
 describe('Tipo de examen (parciales, final, segunda instancia, mesa)', () => {
+  it('avisa al elegir un horario que se cruza, antes de guardar el examen', async () => {
+    const mensaje = 'Este grupo ya tiene un examen entre 09:00 y 10:30.'
+    vi.mocked(validarHorarioRegistro).mockRejectedValueOnce({ response: { status: 409, data: { mensaje } } })
+    render(<MemoryRouter><RegisterExamenModal isOpen onClose={vi.fn()} materiaInicial={{ id: 2, nombre: 'Cálculo II' }} /></MemoryRouter>)
+    fireEvent.change(await screen.findByLabelText(/Tipo de examen/), { target: { value: 'PRIMER_PARCIAL' } })
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente paso/ }))
+    fireEvent.change(await screen.findByLabelText('Fecha de Evaluación'), { target: { value: '10/11/2099' } })
+    fireEvent.change(screen.getByLabelText('Hora de inicio: hora'), { target: { value: '09' } })
+    fireEvent.change(screen.getByLabelText('Hora de inicio: minutos'), { target: { value: '00' } })
+    fireEvent.change(screen.getByLabelText('Hora de fin: hora'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Hora de fin: minutos'), { target: { value: '00' } })
+
+    expect(await screen.findByText(mensaje)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Siguiente paso/ })).toBeDisabled()
+    expect(crearExamen).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Fecha de Evaluación'), { target: { value: '11/11/2099' } })
+    expect(screen.queryByText(mensaje)).not.toBeInTheDocument()
+    await screen.findByText('Comprobando si ya hay otro examen en ese horario…')
+    await waitFor(() => expect(screen.getByRole('button', { name: /Siguiente paso/ })).toBeEnabled())
+  })
   it('el nombre del examen lleva el tipo; los de antes (sin tipo) quedan como estaban', () => {
     expect(materiaYGrupo({ ...base, tipo: 'PRIMER_PARCIAL' })).toBe('Cálculo II · G1 · Primer parcial')
     expect(materiaYGrupo({ ...base, tipo: 'SEGUNDA_INSTANCIA' })).toBe('Cálculo II · G1 · Segunda instancia')
