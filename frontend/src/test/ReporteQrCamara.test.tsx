@@ -11,7 +11,7 @@ it('detiene la cámara si la solicitud termina después de cerrar el formulario'
   const stop = vi.fn()
   const getUserMedia = vi.fn(() => new Promise<MediaStream>(r => { resolver = r }))
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } })
-  const vista = render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} onClose={vi.fn()} />)
+  const vista = render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} titularQr="Luis Prueba" onClose={vi.fn()} />)
   const boton = screen.getByRole('button', { name: /Tomar fotografía/ })
   fireEvent.click(boton)
   expect(boton).toBeDisabled()
@@ -23,7 +23,7 @@ it('detiene la cámara si la solicitud termina después de cerrar el formulario'
 })
 
 it('BUG 10: limita nombres y muestra los errores junto a sus campos', () => {
-  render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} onClose={vi.fn()} />)
+  render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} titularQr="Luis Prueba" onClose={vi.fn()} />)
   const campo = screen.getByLabelText('Nombres y apellidos')
   fireEvent.change(campo, { target: { value: 'Ana '.repeat(30) } })
   expect((campo as HTMLInputElement).value.length).toBe(75)
@@ -35,7 +35,7 @@ it('BUG 10: limita nombres y muestra los errores junto a sus campos', () => {
 })
 it.each(['Cerrar formulario', 'Cancelar'])('BUG 10: %s advierte antes de descartar', boton => {
   const cerrar = vi.fn()
-  render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} onClose={cerrar} />)
+  render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} titularQr="Luis Prueba" onClose={cerrar} />)
   fireEvent.change(screen.getByLabelText('Nombres y apellidos'), { target: { value: 'Ana Pérez' } })
   fireEvent.click(screen.getByRole('button', { name: boton }))
   expect(cerrar).not.toHaveBeenCalled()
@@ -43,7 +43,7 @@ it.each(['Cerrar formulario', 'Cancelar'])('BUG 10: %s advierte antes de descart
   expect(cerrar).toHaveBeenCalledOnce()
 })
 it('BUG 10: solo el botón revisado recibe el estilo verde', () => {
-  render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} onClose={vi.fn()} />)
+  render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} titularQr="Luis Prueba" onClose={vi.fn()} />)
   fireEvent.click(screen.getByRole('button', { name: 'Marcar como revisado' }))
   const boton = screen.getByRole('button', { name: 'Carnet revisado' })
   expect(boton).toHaveClass('reviewed-active')
@@ -52,11 +52,22 @@ it('BUG 10: solo el botón revisado recibe el estilo verde', () => {
 })
 
 it('limpia el error de carnet al revisarlo y los errores de campos al corregirlos', () => {
-  render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} onClose={vi.fn()} />)
+  render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} titularQr="Luis Prueba" onClose={vi.fn()} />)
   fireEvent.click(screen.getByRole('button', { name: 'Registrar incidencia' }))
   expect(screen.getByText('Indica si revisaste el carnet o no fue presentado.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Marcar como revisado' }))
   expect(screen.queryByText('Indica si revisaste el carnet o no fue presentado.')).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Nombres y apellidos'), { target: { value: 'Ana Pérez' } })
   expect(screen.queryByText('Los nombres y apellidos deben tener entre 3 y 75 caracteres.')).not.toBeInTheDocument()
+})
+
+it('muestra el titular del QR y permite dejar vacía la observación incluso con Otro motivo', () => {
+  render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} titularQr="Luis Prueba" onClose={vi.fn()} />)
+  expect(screen.getByText('Luis Prueba')).toBeInTheDocument()
+  const observacion = screen.getByRole('textbox', { name: /observación adicional/i })
+  expect(observacion).toHaveValue('')
+  fireEvent.click(screen.getByRole('button', { name: 'Otro motivo' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar incidencia' }))
+  expect(screen.queryByText(/descripción debe tener al menos/i)).not.toBeInTheDocument()
+  expect(screen.getByText('La fotografía es obligatoria.')).toBeInTheDocument()
 })

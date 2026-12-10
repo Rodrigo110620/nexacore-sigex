@@ -7,7 +7,7 @@ import { horaMinimaFin, horaMinimaInicio, isNetworkError, isOffline, minutesBetw
 import { MOTIVO_REPROGRAMACION_MAX, normalizarMotivoReprogramacion, validarMotivoReprogramacion } from '../../utils/motivoReprogramacion'
 import { ConfirmDiscardDialog } from './ExamFormDialogs'
 import FechaInput from './FechaInput'
-import HoraSelector from './HoraSelector'
+import HoraSelector, { HORA_ULTIMO_INICIO } from './HoraSelector'
 import { ahoraServidorMs } from '../../services/tiempoService'
 
 interface Props {
@@ -32,6 +32,7 @@ export default function ReprogramarExamenModal({ examen, onClose, onReprogramado
   const [hora, setHora] = useState(horaInicial)
   const [horaFin, setHoraFin] = useState(horaFinInicial)
   const duracion = minutesBetween(hora, horaFin)
+  const minimoInicio = horaMinimaInicio(fecha, new Date(ahoraServidorMs()))
   const [motivo, setMotivo] = useState('')
   // BUG 8 (2.º test run): cada error va debajo de su campo; el de conexión o del servidor, al final.
   const [errores, setErrores] = useState<Partial<Record<Campo, string>>>({})
@@ -158,14 +159,14 @@ export default function ReprogramarExamenModal({ examen, onClose, onReprogramado
                     Hora de Inicio <span className="text-red-500">*</span>
                   </label>
                   <HoraSelector id="reprogramar-hora-inicio" label="Hora de inicio" value={hora}
-                    minimo={horaMinimaInicio(fecha, new Date(ahoraServidorMs()))} maximo="21:40"
+                    minimo={minimoInicio} maximo={HORA_ULTIMO_INICIO}
                     onChange={(v) => { setHora(v); limpiar('fecha'); limpiar('horaFin') }} />
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="reprogramar-hora-fin" className="mb-1 block text-xs font-medium text-[#011140]">
                     Hora de Fin / Duración <span className="text-red-500">*</span>
                   </label>
-                  <HoraSelector id="reprogramar-hora-fin" label="Hora de fin" value={horaFin} minimo={horaMinimaFin(hora)}
+                  <HoraSelector id="reprogramar-hora-fin" label="Hora de fin" value={horaFin} minimo={horaMinimaFin(hora, minimoInicio)}
                     onChange={(v) => { setHoraFin(v); limpiar('horaFin') }} />
                   {duracion !== null && <p className="mt-1 text-[10px] text-gray-500">{duracion} minutos</p>}
                   {errorCampo('horaFin')}

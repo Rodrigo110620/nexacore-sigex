@@ -4,6 +4,7 @@ import com.nexacore.examenes.models.Notificacion;
 
 import com.nexacore.examenes.exceptions.ControlIngresoException;
 import com.nexacore.examenes.models.ReporteQrDuplicado;
+import com.nexacore.examenes.models.ReporteQrDuplicado.MetodoIdentificacion;
 import com.nexacore.examenes.repositories.AsistenciaExamenRepository;
 import com.nexacore.examenes.repositories.ReporteQrDuplicadoRepository;
 import com.nexacore.examenes.repositories.UsuarioRepository;
@@ -75,15 +76,31 @@ public class ReporteQrDuplicadoService {
         String nombreQr = estudiante == null ? "Estudiante no disponible" : estudiante.getNombre() + " " + estudiante.getApellidos();
         return new ReporteQrDuplicadoResponse(reporte.getId(), nombreQr, estudiante == null ? null : estudiante.getCodigoSis(),
                 reporte.getNombresPresentado(), reporte.getCiPresentado(), reporte.isPresentoCarnet(), reporte.getCodigoSisPresentado(), reporte.getDetalle(),
-                control == null ? "Personal de control no disponible" : control.getNombre() + " " + control.getApellidos(), reporte.getEstado(), reporte.getFechaHoraDispositivo());
+                control == null ? "Personal de control no disponible" : control.getNombre() + " " + control.getApellidos(),
+                reporte.getEstado(), reporte.getFechaHoraDispositivo(), reporte.isQrVencido(),
+                reporte.getMetodoIdentificacion(), reporte.getIdEstudianteQr());
     }
     @Transactional
     public Integer registrar(Integer idExamen, Integer idEstudianteQr, String nombres, String ci, boolean presentoCarnet, String codigoSis,
                              String detalle, String fechaHoraDispositivo, MultipartFile foto, String emailControl) {
+        return registrar(idExamen, idEstudianteQr, nombres, ci, presentoCarnet, codigoSis,
+                detalle, fechaHoraDispositivo, foto, emailControl, null, MetodoIdentificacion.QR);
+    }
+
+    @Transactional
+    public Integer registrar(Integer idExamen, Integer idEstudianteQr, String nombres, String ci, boolean presentoCarnet, String codigoSis,
+                             String detalle, String fechaHoraDispositivo, MultipartFile foto, String emailControl,
+                             String sisQrVencido, MetodoIdentificacion metodoIdentificacion) {
         var asistencia = asistenciaRepository.buscarContexto(idEstudianteQr, idExamen).orElseThrow(() ->
                 new ControlIngresoException(HttpStatus.NOT_FOUND, "No se encontró el estudiante del QR para este examen"));
-        if (asistencia.getFechaHoraIngreso() == null) throw new ControlIngresoException(HttpStatus.CONFLICT,
-                "Este QR no tiene un ingreso previo; no corresponde crear un reporte de QR duplicado");
+        boolean vencido = sisQrVencido != null;
+        boolean porQr = metodoIdentificacion == MetodoIdentificacion.QR;
+        if (vencido && !porQr)
+            throw new ControlIngresoException(HttpStatus.BAD_REQUEST, "Un QR vencido debe reportarse con el método QR.");
+        if (vencido && !sisQrVencido.equals(asistencia.getEstudiante().getCodigoSis()))
+            throw new ControlIngresoException(HttpStatus.BAD_REQUEST, "El QR vencido no corresponde al estudiante del reporte.");
+        if (!vencido && asistencia.getFechaHoraIngreso() == null) throw new ControlIngresoException(HttpStatus.CONFLICT,
+                "El estudiante no tiene un ingreso previo para reportar una identificación duplicada.");
         if (nombres == null || nombres.isBlank() || detalle == null || detalle.isBlank())
             throw new ControlIngresoException(HttpStatus.BAD_REQUEST, "Completa nombres y descripción del reporte.");
         if (presentoCarnet && (ci == null || ci.isBlank()))
@@ -102,8 +119,8 @@ public class ReporteQrDuplicadoService {
         if (codigoSis != null && !codigoSis.isBlank()) {
             com.nexacore.examenes.utils.ValidacionIdentificador.validarCodigoUniversitario(codigoSis.strip());
         }
-        if (detalle.strip().length() < 20)
-            throw new ControlIngresoException(HttpStatus.BAD_REQUEST, "La descripción guiada debe tener al menos 20 caracteres.");
+        if (detalle.strip().length() > 1000)
+            throw new ControlIngresoException(HttpStatus.BAD_REQUEST, "El detalle del reporte no puede superar 1000 caracteres.");
         byte[] imagen = leerImagenObligatoria(foto);
         LocalDateTime hora;
         try { hora = OffsetDateTime.parse(fechaHoraDispositivo).toLocalDateTime(); }
@@ -111,6 +128,8 @@ public class ReporteQrDuplicadoService {
         var control = usuarioRepository.findByEmail(emailControl).orElseThrow(() ->
                 new ControlIngresoException(HttpStatus.UNAUTHORIZED, "No se encontró el usuario autenticado"));
         ReporteQrDuplicado reporte = new ReporteQrDuplicado();
+        reporte.setQrVencido(vencido);
+        reporte.setMetodoIdentificacion(metodoIdentificacion);
         reporte.setIdExamen(idExamen); reporte.setIdEstudianteQr(idEstudianteQr); reporte.setIdUsuarioControl(control.getId());
         reporte.setNombresPresentado(nombres.strip()); reporte.setPresentoCarnet(presentoCarnet); reporte.setCiPresentado(presentoCarnet ? ci.strip() : null);
         reporte.setCodigoSisPresentado(codigoSis == null || codigoSis.isBlank() ? null : codigoSis.strip());
@@ -119,8 +138,14 @@ public class ReporteQrDuplicadoService {
         Integer id = repository.save(reporte).getId();
         notificacionService.emitirCambio(NotificacionService.CAMBIO_INGRESO, idExamen, idEstudianteQr);
         var estudiante = asistencia.getEstudiante();
-        notificacionService.publicar(Notificacion.QR_DUPLICADO,
-                "QR duplicado: " + estudiante.getNombre() + " " + estudiante.getApellidos(),
+        String tipo = porQr ? (vencido ? Notificacion.QR_VENCIDO : Notificacion.QR_DUPLICADO) : Notificacion.IDENTIFICACION_DUPLICADA;
+        String titulo = switch (metodoIdentificacion) {
+            case QR -> vencido ? "QR vencido" : "QR duplicado";
+            case CI -> "Identificación duplicada por CI";
+            case CODIGO_SIS -> "Identificación duplicada por código SIS";
+        };
+        notificacionService.publicar(tipo,
+                titulo + ": " + estudiante.getNombre() + " " + estudiante.getApellidos(),
                 notificacionService.materia(idExamen) + " · Se presentó " + nombres.strip()
                         + (presentoCarnet ? " con CI " + ci.strip() : " sin carnet")
                         + " · Reportado por " + control.getNombre() + " " + control.getApellidos(),

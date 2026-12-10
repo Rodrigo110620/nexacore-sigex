@@ -4,8 +4,11 @@ import com.nexacore.examenes.models.ExcepcionNoHabilitado;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ExcepcionNoHabilitadoRepository extends JpaRepository<ExcepcionNoHabilitado, Integer> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<ExcepcionNoHabilitado> findByIdAndIdExamen(Integer id, Integer idExamen);
     /** Exámenes con alguna excepción de no habilitado (para el reporte de «Todos los exámenes»). */
     @org.springframework.data.jpa.repository.Query("SELECT DISTINCT x.idExamen FROM ExcepcionNoHabilitado x")
     List<Integer> examenesConExcepciones();

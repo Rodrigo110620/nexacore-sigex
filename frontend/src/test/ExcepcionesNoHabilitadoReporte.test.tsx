@@ -2,11 +2,40 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ExcepcionesNoHabilitadoReporte from '../components/control/ExcepcionesNoHabilitadoReporte'
 import * as servicio from '../services/excepcionNoHabilitadoService'
+import { AuthContext, type AuthContextType } from '../context/authContextObjeto'
 
-vi.mock('../services/excepcionNoHabilitadoService', () => ({ listarExcepcionesNoHabilitado: vi.fn() }))
+vi.mock('../services/excepcionNoHabilitadoService', async (importOriginal) => ({
+  ...await importOriginal<typeof servicio>(),
+  listarExcepcionesNoHabilitado: vi.fn(),
+  habilitarPorExcepcion: vi.fn(),
+}))
 
 describe('reporte de excepciones de no habilitados (INCI-04)', () => {
   beforeEach(() => { vi.mocked(servicio.listarExcepcionesNoHabilitado).mockReset() })
+
+  it('permite al docente confirmar la solicitud desde el reporte y muestra el resultado', async () => {
+    const solicitud = {
+      idExcepcion: 1, idEstudiante: 10, estudiante: 'Carla Prueba', codigoSis: '202000093',
+      motivoInhabilitacion: 'Pendiente', accionTomada: servicio.SOLICITUD_HABILITACION,
+      observaciones: null, ambiente: null, registradoPor: 'Luis Paz', fechaHora: '2026-12-09T10:05:00',
+    }
+    const docente: AuthContextType = {
+      token: 'docente', nombre: 'Docente', roles: ['DOCENTE'], permisos: null,
+      isAuthenticated: true, isAdmin: false, login: vi.fn(), logout: vi.fn(),
+    }
+    vi.mocked(servicio.listarExcepcionesNoHabilitado)
+      .mockResolvedValueOnce([solicitud])
+      .mockResolvedValue([{ ...solicitud, habilitadaEn: '2026-12-09T10:06:00' }])
+    vi.mocked(servicio.habilitarPorExcepcion).mockResolvedValue(undefined)
+    render(<AuthContext.Provider value={docente}><ExcepcionesNoHabilitadoReporte idExamen={20} /></AuthContext.Provider>)
+
+    expect(await screen.findByText('Solicitud de habilitación pendiente')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Habilitar estudiante' }))
+    expect(servicio.habilitarPorExcepcion).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar habilitación' }))
+    expect(await screen.findByText('Habilitación excepcional aprobada')).toBeInTheDocument()
+    expect(servicio.habilitarPorExcepcion).toHaveBeenCalledWith(20, 1)
+  })
 
   it('muestra cada excepción con su motivo, acción, aula, responsable y hora', async () => {
     vi.mocked(servicio.listarExcepcionesNoHabilitado).mockResolvedValue([{

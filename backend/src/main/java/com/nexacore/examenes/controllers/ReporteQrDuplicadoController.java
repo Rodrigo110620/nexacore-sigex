@@ -1,6 +1,8 @@
 package com.nexacore.examenes.controllers;
 
 import com.nexacore.examenes.services.ReporteQrDuplicadoService;
+import com.nexacore.examenes.services.QrEstudianteService;
+import com.nexacore.examenes.models.ReporteQrDuplicado.MetodoIdentificacion;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,18 +19,26 @@ public class ReporteQrDuplicadoController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.nexacore.examenes.services.AuditoriaService auditoria;
     private final ReporteQrDuplicadoService service;
-    public ReporteQrDuplicadoController(ReporteQrDuplicadoService service) { this.service = service; }
+    private final QrEstudianteService qrEstudianteService;
+    public ReporteQrDuplicadoController(ReporteQrDuplicadoService service, QrEstudianteService qrEstudianteService) {
+        this.service = service;
+        this.qrEstudianteService = qrEstudianteService;
+    }
     @PreAuthorize("@examenAccesoService.puedeControlar(#idExamen, authentication)")
     @PostMapping(consumes = "multipart/form-data")
     public ResponseEntity<Integer> registrar(@RequestParam Integer idExamen, @RequestParam Integer idEstudianteQr,
             @RequestParam String nombresPresentado, @RequestParam(required = false) String ciPresentado,
             @RequestParam(defaultValue = "true") boolean presentoCarnet,
             @RequestParam(required = false) String codigoSisPresentado, @RequestParam String detalle,
-            @RequestParam String fechaHoraDispositivo, @RequestParam("foto") MultipartFile foto, Authentication authentication) {
+            @RequestParam String fechaHoraDispositivo, @RequestParam("foto") MultipartFile foto,
+            @RequestParam(required = false) String qrVencido,
+            @RequestParam(defaultValue = "QR") MetodoIdentificacion metodoIdentificacion, Authentication authentication) {
+        String sisQrVencido = qrVencido == null ? null : qrEstudianteService.validarParaReporteDeVencimiento(qrVencido);
         Integer id = service.registrar(idExamen, idEstudianteQr, nombresPresentado,
-                ciPresentado, presentoCarnet, codigoSisPresentado, detalle, fechaHoraDispositivo, foto, authentication.getName());
+                ciPresentado, presentoCarnet, codigoSisPresentado, detalle, fechaHoraDispositivo, foto, authentication.getName(), sisQrVencido, metodoIdentificacion);
         auditoria.registrar("QR_DUPLICADO_REPORTADO", com.nexacore.examenes.services.AuditoriaService.datos("idExamen", idExamen, "idEstudiante", idEstudianteQr,
-                "presentado", nombresPresentado, "motivo", detalle));
+                "presentado", nombresPresentado, "motivo", detalle, "qrVencido", sisQrVencido != null,
+                "metodoIdentificacion", metodoIdentificacion.name()));
         return ResponseEntity.status(HttpStatus.CREATED).body(id);
     }
     @PreAuthorize("@examenAccesoService.puedeVerControl(#idExamen, authentication)")

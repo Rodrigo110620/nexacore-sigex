@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { prepararFoto, validarArchivoFoto } from "../../utils/fotoEstudiante";
-import { registrarReporteQrDuplicado } from "../../services/reporteQrDuplicadoService";
+import { ETIQUETA_METODO_IDENTIFICACION, registrarReporteQrDuplicado, type MetodoIdentificacionReporte } from "../../services/reporteQrDuplicadoService";
 import { motivoIdentificadorFicticio } from "../../utils/identificacionValidators";
 import { sanitizeNombreInput, validateDocumento } from "../../utils/validators";
 import "./ReporteQrDuplicadoModal.css";
@@ -35,10 +35,16 @@ const horaLocal = () => {
 export default function ReporteQrDuplicadoModal({
   idExamen,
   idEstudianteQr,
+  titularQr,
+  qrVencido,
+  metodoIdentificacion = "QR",
   onClose,
 }: {
   idExamen: number;
   idEstudianteQr: number;
+  titularQr: string;
+  qrVencido?: string;
+  metodoIdentificacion?: MetodoIdentificacionReporte;
   onClose: () => void;
 }) {
   const [nombres, setNombres] = useState(""),
@@ -145,7 +151,6 @@ export default function ReporteQrDuplicadoModal({
     if (sis && !/^\d{9}$/.test(sis)) campos.sis = "El código SIS debe tener 9 dígitos.";
     else if (sis) { const invalido = motivoIdentificadorFicticio('codigo', sis); if (invalido) campos.sis = invalido; }
     if (!motivo) campos.motivo = "Selecciona qué no coincide.";
-    if (motivo === "Otro motivo" && detalle.trim().length < 20) campos.detalle = "La descripción debe tener al menos 20 caracteres.";
     if (!revisado && !sinCarnet) campos.carnet = "Indica si revisaste el carnet o no fue presentado.";
     if (!foto) campos.foto = "La fotografía es obligatoria.";
     setErrores(campos);
@@ -158,6 +163,8 @@ export default function ReporteQrDuplicadoModal({
         await registrarReporteQrDuplicado({
           idExamen,
           idEstudianteQr,
+          qrVencido,
+          metodoIdentificacion,
           nombresPresentado: nombres.trim(),
           ciPresentado: ci,
           presentoCarnet: !sinCarnet,
@@ -189,7 +196,7 @@ export default function ReporteQrDuplicadoModal({
             <AlertOctagon size={23} />
           </span>
           <div className="report-incidence-head-main">
-            <p>CONTROL DE IDENTIDAD</p>
+            <p>{qrVencido ? "QR VENCIDO" : `IDENTIFICACIÓN POR ${ETIQUETA_METODO_IDENTIFICACION[metodoIdentificacion].toUpperCase()}`}</p>
             <h2 id="report-title">Reportar incidencia</h2>
           </div>
           <button
@@ -219,8 +226,9 @@ export default function ReporteQrDuplicadoModal({
                 </span>
               </div>
               <section className="report-incidence-section">
+                <p className="mb-3 text-sm">{metodoIdentificacion === "QR" ? "Titular del QR" : "Estudiante identificado"} <strong className="block">{titularQr}</strong></p>
                 <div className="report-incidence-section-head">
-                  <h3>Datos del carnet</h3>
+                  <h3>{metodoIdentificacion === "QR" ? "Datos de la persona que presentó el QR" : "Datos de la persona que presentó el identificador"}</h3>
                   <span>* Obligatorio</span>
                 </div>
                 <div className="report-incidence-fields">
@@ -292,7 +300,7 @@ export default function ReporteQrDuplicadoModal({
                     <button
                       key={x}
                       type="button"
-                      onClick={() => {setMotivo(x); limpiarError("motivo"); limpiarError("detalle");}}
+                      onClick={() => {setMotivo(x); limpiarError("motivo");}}
                       className={motivo === x ? "active" : ""}
                     >
                       <i />
@@ -301,18 +309,15 @@ export default function ReporteQrDuplicadoModal({
                   ))}
                 </div>
                 {errorCampo("motivo")}
-                {motivo === "Otro motivo" && (
-                  <label className="report-incidence-detail">
-                    Describe brevemente lo que observaste <b>*</b>
-                    <textarea
-                      value={detalle}
-                      minLength={20}
-                      onChange={(e) => {setDetalle(e.target.value); limpiarError("detalle");}}
-                      placeholder="¿Qué ocurrió?"
-                    />
-                    {errorCampo("detalle")}
-                  </label>
-                )}
+                <label className="report-incidence-detail">
+                  Observación adicional (opcional)
+                  <textarea
+                    value={detalle}
+                    maxLength={800}
+                    onChange={(e) => setDetalle(e.target.value)}
+                    placeholder="¿Qué ocurrió?"
+                  />
+                </label>
               </section>
               <section
                 className="report-incidence-verification"

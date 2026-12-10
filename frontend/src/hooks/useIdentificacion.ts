@@ -13,6 +13,7 @@ export type BusquedaEstudiante =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'qr_invalido' }
+  | { status: 'qr_vencido'; estudiante: EstudianteIdentificado; contenido: string }
   | { status: 'encontrado' | 'no_vinculado'; estudiante: EstudianteIdentificado }
   | { status: 'no_encontrado' | 'error'; mensaje: string }
 
@@ -25,7 +26,7 @@ export const SIN_CONEXION_QR_TEMPORAL =
   'Sin conexión no se puede validar el QR temporal del panel. Pide al estudiante el QR que le llegó por correo, o búscalo por su código SIS o C.I.'
 export const SIN_CONEXION_QR_DESCONOCIDO =
   'Sin conexión: este QR no está entre los preparados en el dispositivo. Busca al estudiante por su código SIS o C.I.'
-export type ResultadoBusquedaQr = 'encontrado' | 'no_vinculado' | 'invalido' | 'error'
+export type ResultadoBusquedaQr = 'encontrado' | 'no_vinculado' | 'invalido' | 'vencido' | 'error'
 
 /** Sin conexión → error propio; 404 → no_encontrado; cualquier otro fallo → error, con el mensaje del backend si lo trae. */
 function busquedaFallida(error: unknown, mostrarMensajeBackend = true): BusquedaEstudiante {
@@ -54,7 +55,7 @@ export default function useIdentificacion(idExamen: number) {
       const desdeGuardado = () => {
         const estudiante = estudianteControlGuardado(idExamen, tipo, valor)
         setBusqueda(estudiante
-          ? { status: estudiante.estado === 'NO_VINCULADO' ? 'no_vinculado' : 'encontrado', estudiante }
+          ? { status: estudiante.estado === 'NO_VINCULADO' ? 'no_vinculado' : 'encontrado', estudiante: { ...estudiante, ingresoRegistrado: undefined } }
           : { status: 'error', mensaje: 'Sin conexión: este estudiante no fue cargado previamente en el dispositivo.' })
       }
       if (isOffline()) { desdeGuardado(); return }
@@ -82,7 +83,7 @@ export default function useIdentificacion(idExamen: number) {
       if (encontrado === 'temporal') { setBusqueda({ status: 'error', mensaje: SIN_CONEXION_QR_TEMPORAL }); return 'error' }
       if (!encontrado) { setBusqueda({ status: 'error', mensaje: SIN_CONEXION_QR_DESCONOCIDO }); return 'error' }
       const resultado = encontrado.estado === 'NO_VINCULADO' ? 'no_vinculado' : 'encontrado'
-      setBusqueda({ status: resultado, estudiante: encontrado })
+      setBusqueda({ status: resultado, estudiante: { ...encontrado, ingresoRegistrado: undefined } })
       return resultado
     }
     if (isOffline()) return desdeGuardado()
@@ -90,6 +91,10 @@ export default function useIdentificacion(idExamen: number) {
     try {
       const estudiante = await identificarQr(idExamen, contenido)
       if (id !== ultimaBusqueda.current) return 'error'
+      if (estudiante.qrVencido) {
+        setBusqueda({ status: 'qr_vencido', estudiante, contenido })
+        return 'vencido'
+      }
       const resultado = estudiante.estado === 'NO_VINCULADO' ? 'no_vinculado' : 'encontrado'
       setBusqueda({ status: resultado, estudiante })
       return resultado

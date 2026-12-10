@@ -252,13 +252,32 @@ public class ExamenService {
     /** Un DOCENTE no puede crear un examen en representación de otro docente. */
     private Docente resolverDocenteParaRegistro(CrearExamenRequest request) {
         if (SesionActual.gestionaSoloPropios()) {
-            Integer idDocente = usuarioRepository.findByEmail(SesionActual.email())
-                    .map(Usuario::getId)
-                    .orElseThrow(() -> new IllegalArgumentException("No se encontró el docente autenticado."));
-            return docenteRepository.findById(idDocente)
-                    .orElseThrow(() -> new IllegalArgumentException("El usuario autenticado no está registrado como DOCENTE."));
+            return docenteAutenticado();
         }
         return resolverDocente(request.idDocente(), request.docente().trim());
+    }
+
+    private Docente docenteAutenticado() {
+        Integer idDocente = usuarioRepository.findByEmail(SesionActual.email())
+                .map(Usuario::getId)
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró el docente autenticado."));
+        return docenteRepository.findById(idDocente)
+                .orElseThrow(() -> new IllegalArgumentException("El usuario autenticado no está registrado como DOCENTE."));
+    }
+
+    @Transactional(readOnly = true)
+    public void validarHorarioRegistro(Integer idMateria, Integer idDocente, Integer idParalelo, java.time.LocalDate fecha,
+                                       LocalTime inicio, int duracion) {
+        if (duracion < 1 || duracion > 24 * 60) {
+            throw new IllegalArgumentException("La duración del examen no es válida.");
+        }
+        validarJornada(inicio, duracion);
+        Materia materia = resolverMateria(idMateria, "");
+        Docente docente = SesionActual.gestionaSoloPropios() ? docenteAutenticado() : resolverDocente(idDocente, "");
+        docenteMateriaService.exigirQueSeaSuya(docente.getIdUsuario(), materia.getId());
+        var paralelo = buscarParaleloExistente(materia, docente, idParalelo, periodoActivo());
+        validarDocenteSinCruce(new Conjunto(materia.getId(), docente.getIdUsuario()), fecha, inicio, duracion, null);
+        paralelo.ifPresent(p -> validarGrupoSinCruce(p.getId().getIdParalelo(), fecha, inicio, duracion, null));
     }
     @Transactional
     public ExamenResponse crear(CrearExamenRequest request) {
@@ -952,18 +971,23 @@ public class ExamenService {
      * El grupo del examen: el elegido (debe ser de esa materia y ese docente); si no se eligió, el único que tiene
      * el docente en la materia. Con varios grupos (G1, G2…) hay que elegir uno. Sin ninguno, se crea el G1.
      */
-    private Paralelo resolverParalelo(Materia materia, Docente docente, Integer idParalelo) {
-        Integer periodo = periodoActivo();
+    private java.util.Optional<Paralelo> buscarParaleloExistente(Materia materia, Docente docente, Integer idParalelo, Integer periodo) {
         List<Paralelo> grupos = paraleloRepository.deMateriaYDocente(materia.getId(), docente.getIdUsuario()).stream()
                 .filter(p -> delPeriodo(p, periodo)).toList();
         if (idParalelo != null) {
-            return grupos.stream().filter(p -> p.getId().getIdParalelo().equals(idParalelo)).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("El grupo elegido no es de esta materia y este docente."));
+            var grupo = grupos.stream().filter(p -> p.getId().getIdParalelo().equals(idParalelo)).findFirst();
+            if (grupo.isEmpty()) throw new IllegalArgumentException("El grupo elegido no es de esta materia y este docente.");
+            return grupo;
         }
         if (grupos.size() > 1) {
             throw new IllegalArgumentException("El docente tiene varios grupos en " + materia.getNombre() + ": elige el grupo del examen.");
         }
-        return grupos.stream().findFirst()
+        return grupos.stream().findFirst();
+    }
+
+    private Paralelo resolverParalelo(Materia materia, Docente docente, Integer idParalelo) {
+        Integer periodo = periodoActivo();
+        return buscarParaleloExistente(materia, docente, idParalelo, periodo)
                 .orElseGet(() -> {
                     Integer nuevoId = ((Number) entityManager
                             .createNativeQuery("SELECT nextval('paralelo_id_paralelo_seq')")

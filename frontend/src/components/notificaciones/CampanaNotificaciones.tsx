@@ -18,6 +18,8 @@ import { enlaceNotificacion } from '../../utils/incidencias'
 const ETIQUETA: Record<string, string> = {
   FOTO_REPORTADA: 'Foto reportada',
   QR_DUPLICADO: 'QR duplicado',
+  QR_VENCIDO: 'QR vencido',
+  IDENTIFICACION_DUPLICADA: 'Identificación duplicada',
   INTENTO_INGRESO: 'Intento de ingreso',
   AULA_INCORRECTA: 'Aula incorrecta',
   EXCEPCION_NO_HABILITADO: 'No habilitado',

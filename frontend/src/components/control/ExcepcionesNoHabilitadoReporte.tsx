@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import { AuthContext } from '../../context/authContextObjeto'
+import { tienePermiso } from '../../utils/permisos'
 import useEnVivo from '../../hooks/useEnVivo'
 import useFilasNuevas, { CLASE_FILA_NUEVA } from '../../hooks/useFilasNuevas'
 import EtiquetaNuevo from '../reportes/EtiquetaNuevo'
 import TablePagination from '../users/TablePagination'
-import { listarExcepcionesNoHabilitado, listarExcepcionesTodas, type ExcepcionNoHabilitado } from '../../services/excepcionNoHabilitadoService'
+import { habilitarPorExcepcion, listarExcepcionesNoHabilitado, listarExcepcionesTodas, SOLICITUD_HABILITACION, type ExcepcionNoHabilitado } from '../../services/excepcionNoHabilitadoService'
 import { coincide } from '../../utils/buscar'
 import { fechaHoraNumerica } from '../../utils/examenFormat'
 
@@ -26,6 +28,26 @@ export default function ExcepcionesNoHabilitadoReporte({ idExamen, nombresExamen
   desde?: string
 }) {
   const [recarga, setRecarga] = useState(0)
+  const auth = useContext(AuthContext)
+  const puedeHabilitar = auth !== null && tienePermiso(auth, 'HABILITACION_GESTIONAR', 'HABILITACION_GESTIONAR_PROPIOS')
+  const [confirmacion, setConfirmacion] = useState<number | null>(null)
+  const [procesando, setProcesando] = useState<number | null>(null)
+  const [errorSolicitud, setErrorSolicitud] = useState<{ id: number; mensaje: string } | null>(null)
+  const aprobar = async (id: number) => {
+    if (idExamen == null || procesando != null) return
+    setProcesando(id)
+    setErrorSolicitud(null)
+    try {
+      await habilitarPorExcepcion(idExamen, id)
+      setConfirmacion(null)
+      setRecarga((n) => n + 1)
+    } catch (error) {
+      const mensaje = (error as { response?: { data?: { mensaje?: string } } }).response?.data?.mensaje
+      setErrorSolicitud({ id, mensaje: mensaje ?? 'No se pudo habilitar al estudiante. Intenta nuevamente.' })
+    } finally {
+      setProcesando(null)
+    }
+  }
   const [pagina, setPagina] = useState(0)
   const [resultado, setResultado] = useState<{ clave: string; registros?: ExcepcionNoHabilitado[]; error?: string }>()
   // Si el examen cambió (p. ej. se reprogramó), lo anterior es de otra sesión: se oculta mientras consulta.
@@ -99,6 +121,30 @@ export default function ExcepcionesNoHabilitadoReporte({ idExamen, nombresExamen
                 <dt className="font-semibold">Registró</dt><dd>{x.registradoPor ?? '—'}</dd>
                 <dt className="font-semibold">Fecha y hora (Bolivia)</dt><dd>{fechaHoraNumerica(x.fechaHora)}</dd>
               </dl>
+              {x.accionTomada === SOLICITUD_HABILITACION && (
+                <div className="mt-3 text-sm">
+                  {x.habilitadaEn ? (
+                    <p className="font-semibold text-green-800">Habilitación excepcional aprobada</p>
+                  ) : (
+                    <>
+                      <p className="font-semibold text-amber-800">Solicitud de habilitación pendiente</p>
+                      {idExamen != null && puedeHabilitar && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <button type="button" disabled={procesando != null}
+                            className="rounded-md border border-[#0439D9] bg-white px-3 py-2 font-semibold text-[#0439D9] disabled:opacity-50"
+                            onClick={() => confirmacion === x.idExcepcion ? void aprobar(x.idExcepcion) : setConfirmacion(x.idExcepcion)}>
+                            {procesando === x.idExcepcion ? 'Habilitando…' : confirmacion === x.idExcepcion ? 'Confirmar habilitación' : 'Habilitar estudiante'}
+                          </button>
+                          {confirmacion === x.idExcepcion && procesando == null && (
+                            <button type="button" className="px-3 py-2" onClick={() => setConfirmacion(null)}>Cancelar</button>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {errorSolicitud?.id === x.idExcepcion && <p role="alert" className="mt-2 text-red-700">{errorSolicitud.mensaje}</p>}
+                </div>
+              )}
             </li>
           ))}
         </ul>

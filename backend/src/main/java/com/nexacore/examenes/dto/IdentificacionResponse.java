@@ -19,7 +19,9 @@ public record IdentificacionResponse(
         String fotoUrl,
         Estado estado,
         String motivoInhabilitacion,
-        String condicion
+        String condicion,
+        boolean ingresoRegistrado,
+        boolean qrVencido
 ) {
 
     /** Situación del estudiante respecto al examen consultado. */

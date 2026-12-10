@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { createElement, useState } from 'react'
-import HoraSelector from '../components/examenes/HoraSelector'
+import HoraSelector, { HORA_ULTIMO_INICIO } from '../components/examenes/HoraSelector'
 import {
   detalleAmbiente,
   filtrarAmbientes,
   formatAmPm,
   formatFechaDisplay,
   formatHora24,
+  horaMinimaFin,
+  horaMinimaInicio,
   sanitizeHoraInput,
   sanitizeCatalogQuery,
   validateExamenForm,
@@ -132,6 +134,33 @@ describe('helpers compartidos de los modales de examen', () => {
     fireEvent.change(screen.getByLabelText('Hora de inicio: hora'), { target: { value: '14' } })
     fireEvent.change(screen.getByLabelText('Hora de inicio: minutos'), { target: { value: '30' } })
     expect(screen.getByText('2:30 PM')).toBeInTheDocument()
+  })
+
+  it('a las 21:00 ofrece los minutos de inicio hasta 21:40 y permite terminar a las 21:45', () => {
+    const ahora = new Date(2026, 11, 9, 21, 0, 30)
+    const minimo = horaMinimaInicio('2026-12-09', ahora)
+    expect(minimo).toBe('21:00')
+    expect(horaMinimaFin('21:40', minimo)).toBe('21:45')
+    render(createElement(HoraSelector, {
+      id: 'inicio', label: 'Hora de inicio', value: '21:', onChange: () => {},
+      minimo, maximo: HORA_ULTIMO_INICIO,
+    }))
+    const horas = screen.getByLabelText('Hora de inicio: hora') as HTMLSelectElement
+    const minutos = screen.getByLabelText('Hora de inicio: minutos') as HTMLSelectElement
+    expect(Array.from(horas.options, (opcion) => opcion.value)).toEqual(['', '21'])
+    expect(Array.from(minutos.options, (opcion) => opcion.value)).toEqual(['', '00', '05', '10', '15', '20', '25', '30', '35', '40'])
+  })
+
+  it('pasadas las 21:40, no ofrece ni inicio ni fin para hoy', () => {
+    const minimo = horaMinimaInicio('2026-12-09', new Date(2026, 11, 9, 21, 41))
+    render(createElement('div', {},
+      createElement(HoraSelector, { id: 'inicio', label: 'Hora de inicio', value: '', onChange: () => {},
+        minimo, maximo: HORA_ULTIMO_INICIO }),
+      createElement(HoraSelector, { id: 'fin', label: 'Hora de fin', value: '', onChange: () => {},
+        minimo: horaMinimaFin('', minimo) }),
+    ))
+    expect(screen.getByLabelText('Hora de inicio: hora')).toBeDisabled()
+    expect(screen.getByLabelText('Hora de fin: hora')).toBeDisabled()
   })
 })
 

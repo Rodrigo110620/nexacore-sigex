@@ -62,6 +62,27 @@ public class QrEstudianteService {
 
     public record QrTemporal(String contenido, byte[] png, Instant expiraEn) {}
 
+    public static final class QrVencidoException extends IllegalArgumentException {
+        private final String codigoSis;
+
+        private QrVencidoException(String codigoSis) {
+            super("El código QR venció. Pide al estudiante que lo actualice en su celular");
+            this.codigoSis = codigoSis;
+        }
+
+        public String codigoSis() { return codigoSis; }
+    }
+
+    @Transactional
+    public String validarParaReporteDeVencimiento(String contenido) {
+        try {
+            validar(contenido);
+        } catch (QrVencidoException error) {
+            return error.codigoSis();
+        }
+        throw new IllegalArgumentException("El código QR está vigente.");
+    }
+
     @Transactional
     public QrGenerado crearSiNoExiste(Estudiante estudiante) {
         if (repository.existsById(estudiante.getId())) return null;
@@ -103,7 +124,7 @@ public class QrEstudianteService {
         return new QrTemporal(contenido, png(contenido), expiraEn);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = QrVencidoException.class)
     public String validar(String contenido) {
         if (contenido == null) throw new IllegalArgumentException("El código QR es inválido");
         if (contenido.trim().startsWith(PREFIJO_TEMPORAL + ".")) {
@@ -147,14 +168,14 @@ public class QrEstudianteService {
             version = UUID.fromString(datos[1]);
             expira = Long.parseLong(datos[2]);
         } catch (Exception e) { throw new IllegalArgumentException("El código QR es inválido o fue alterado"); }
-        if (Instant.now().getEpochSecond() > expira) {
-            throw new IllegalArgumentException("El código QR venció. Pide al estudiante que lo actualice en su celular");
-        }
         Estudiante estudiante = estudianteRepository.findByCodigoSis(datos[0])
                 .orElseThrow(() -> new IllegalArgumentException("El estudiante del QR ya no existe"));
         repository.findById(estudiante.getId())
                 .filter(c -> !c.isRevocado() && version.equals(c.getVersion()))
                 .orElseThrow(() -> new IllegalArgumentException("El código QR es desconocido o fue revocado"));
+        if (Instant.now().getEpochSecond() > expira) {
+            throw new QrVencidoException(estudiante.getCodigoSis());
+        }
         return estudiante.getCodigoSis();
     }
 

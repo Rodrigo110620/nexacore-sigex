@@ -112,6 +112,22 @@ class ExamenServiceTests {
     }
 
     @Test
+    void compruebaCrucesDelGrupoAntesDeRegistrarSinGuardarNada() {
+        prepararCatalogo();
+        prepararRegistro();
+        when(examenRepository.delParaleloEnFecha(PARALELO, FECHA))
+                .thenReturn(List.of(examen(90, OTRO_AMBIENTE, DOCENTE, LocalTime.of(9, 0), 60)));
+
+        assertThatThrownBy(() -> service.validarHorarioRegistro(MATERIA, DOCENTE, PARALELO, FECHA, LocalTime.of(9, 30), 45))
+                .isInstanceOf(ConflictoExamenException.class)
+                .hasMessageContaining("Este grupo ya tiene un examen");
+        service.validarHorarioRegistro(MATERIA, DOCENTE, PARALELO, FECHA, LocalTime.of(10, 0), 45);
+
+        verify(examenRepository, never()).save(any());
+        verify(paraleloRepository, never()).save(any());
+    }
+
+    @Test
     void crearRegistraElExamenProgramadoSiNoHayConflictos() {
         prepararCatalogo();
         prepararRespuesta();
