@@ -239,7 +239,7 @@ export default function ReporteQrDuplicadoModal({
                 <Info size={17} />
                 <span>
                   Registra lo que observaste.{" "}
-                  <strong>El reporte registra una sospecha. El estado del estudiante se conserva hasta que el docente revise el caso y decida si corresponde actuar.</strong>
+                  <strong>Este reporte no confirma una suplantación ni bloquea automáticamente al estudiante. La decisión final corresponde al docente después de revisar el caso.</strong>
                 </span>
               </div>
               <section className="report-incidence-section">

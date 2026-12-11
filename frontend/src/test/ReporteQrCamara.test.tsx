@@ -79,20 +79,22 @@ it('muestra el titular del QR y permite dejar vacía la observación incluso con
   expect(screen.getByText('Evidencia fotográfica (opcional)')).toBeInTheDocument()
 })
 
-it('muestra el ingreso previo y permite reportar que la persona presente es la titular, sin foto', async () => {
+it.each(['TITULAR', 'NO_TITULAR', 'NO_SE_SABE'])('muestra el ingreso previo y permite registrar identidad %s sin foto', async (identidad) => {
   vi.mocked(consultarIngresoOriginal).mockResolvedValueOnce({
     idRegistro: 99, fechaHora: '2026-12-09T09:50:00', tipoIngreso: 'MANUAL', registradoPor: 'Ana Control',
   })
   render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} titularQr="Luis Prueba" onClose={vi.fn()} />)
   expect(await screen.findByText('Ingreso original · #99')).toBeInTheDocument()
   expect(screen.getByText('Ana Control')).toBeInTheDocument()
-  fireEvent.change(screen.getByRole('combobox', { name: /La persona presente es/ }), { target: { value: 'TITULAR' } })
+  expect(screen.getByText('Manual por CI / código SIS')).toBeInTheDocument()
+  expect(screen.getByText(/no confirma una suplantación ni bloquea automáticamente/)).toHaveTextContent('La decisión final corresponde al docente')
+  fireEvent.change(screen.getByRole('combobox', { name: /La persona presente es/ }), { target: { value: identidad } })
   fireEvent.change(screen.getByLabelText('Nombres y apellidos'), { target: { value: 'Luis Prueba' } })
   fireEvent.click(screen.getByRole('button', { name: 'No presentó carnet' }))
   fireEvent.click(screen.getByRole('button', { name: 'Ingreso ya registrado por otra persona' }))
   fireEvent.click(screen.getByRole('button', { name: 'Registrar incidencia' }))
   expect(await screen.findByText(/Incidencia #42 registrada/)).toBeInTheDocument()
   expect(registrarReporteQrDuplicado).toHaveBeenCalledWith(expect.objectContaining({
-    identidadPresente: 'TITULAR', foto: null, detalle: expect.stringContaining('Ingreso ya registrado por otra persona'),
+    identidadPresente: identidad, foto: null, detalle: expect.stringContaining('Ingreso ya registrado por otra persona'),
   }))
 })

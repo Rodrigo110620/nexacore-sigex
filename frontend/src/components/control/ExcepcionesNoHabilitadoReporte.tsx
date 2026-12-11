@@ -102,10 +102,10 @@ export default function ExcepcionesNoHabilitadoReporte({ idExamen, nombresExamen
       )}
       {filtrados && filtrados.length > 0 && (
         <>
-        <ul className="mt-3 space-y-3">
+        <ul className="mt-3 grid list-none grid-cols-1 gap-3 p-0">
           {visibles.map((x) => (
             <li key={x.idExcepcion} data-foco={resaltar != null && x.idEstudiante === resaltar ? 'true' : undefined}
-              className={`rounded-lg border p-3 ${resaltar != null && x.idEstudiante === resaltar
+              className={`m-0 w-full min-w-0 break-words rounded-lg border p-3 ${resaltar != null && x.idEstudiante === resaltar
                 ? 'border-[#F59E0B] bg-[#FFFBEB] outline outline-2 -outline-offset-2 outline-[#F59E0B]' : 'border-[#FDE68A] bg-[#FFFBEB]'} ${nuevas.has(x.idExcepcion) ? CLASE_FILA_NUEVA : ''}`}>
               <h4 className="text-sm font-semibold text-[#011140]">
                 {x.estudiante ?? `Estudiante #${x.idEstudiante}`}{x.codigoSis ? ` · SIS ${x.codigoSis}` : ''}{nuevas.has(x.idExcepcion) && <EtiquetaNuevo />}
