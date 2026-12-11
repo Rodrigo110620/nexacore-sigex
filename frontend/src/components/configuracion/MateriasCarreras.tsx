@@ -201,7 +201,7 @@ export default function MateriasCarreras() {
       </section>
 
       {formulario !== undefined && (
-        <MateriaFormModal materia={formulario} carreras={carreras} onClose={() => setFormulario(undefined)}
+        <MateriaFormModal materia={formulario} carreras={carreras} catalogo={materias ?? []} onClose={() => setFormulario(undefined)}
           onGuardada={(m) => {
             setAviso({ ok: true, texto: `${m.nombre} (${m.sigla}) ${formulario === null ? 'registrada' : 'guardada'}.`
               + (m.siglaProvisional ? ' La sigla es provisional: reemplázala por la oficial cuando la tengas.' : '') })
