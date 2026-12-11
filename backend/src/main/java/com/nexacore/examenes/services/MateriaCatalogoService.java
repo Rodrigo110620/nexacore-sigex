@@ -9,9 +9,14 @@ import com.nexacore.examenes.models.Materia;
 import com.nexacore.examenes.repositories.CarreraRepository;
 import com.nexacore.examenes.repositories.MateriaRepository;
 import com.nexacore.examenes.utils.TextoBusqueda;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -37,13 +42,17 @@ public class MateriaCatalogoService {
     private final CarreraRepository carreraRepository;
     private final MateriaCarreraService materiaCarreraService;
     private final AuditoriaService auditoriaService;
+    private final TransactionTemplate transaccionFila;
 
     public MateriaCatalogoService(MateriaRepository materiaRepository, CarreraRepository carreraRepository,
-                                  MateriaCarreraService materiaCarreraService, AuditoriaService auditoriaService) {
+                                  MateriaCarreraService materiaCarreraService, AuditoriaService auditoriaService,
+                                  PlatformTransactionManager transacciones) {
         this.materiaRepository = materiaRepository;
         this.carreraRepository = carreraRepository;
         this.materiaCarreraService = materiaCarreraService;
         this.auditoriaService = auditoriaService;
+        this.transaccionFila = new TransactionTemplate(transacciones);
+        this.transaccionFila.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /** Sugiere la sigla cuando no se conoce la oficial; por campo para no cambiar el constructor. */
@@ -58,13 +67,12 @@ public class MateriaCatalogoService {
         boolean provisional = request.sigla() == null || request.sigla().isBlank();
         String sigla = provisional ? sugerirSigla(nombre) : sigla(request.sigla());
         exigirUnica(sigla, nombre, null);
-        exigirNombreUnico(nombre, null);
         Materia materia = new Materia();
         materia.setSigla(sigla);
         materia.setNombre(nombre);
         materia.setActiva(true);
         materia.setSiglaProvisional(provisional);
-        materia = materiaRepository.save(materia);
+        guardar(materia);
         auditoriaService.registrar("MATERIA_CREADA", AuditoriaService.datos("materia", nombre, "sigla", sigla,
                 "siglaProvisional", provisional ? true : null));
         if (request.idsCarrera() != null && !request.idsCarrera().isEmpty()) {
@@ -80,12 +88,11 @@ public class MateriaCatalogoService {
         String sigla = request.sigla() == null || request.sigla().isBlank() ? materia.getSigla() : sigla(request.sigla());
         String nombre = nombre(request.nombre());
         exigirUnica(sigla, nombre, idMateria);
-        if (!clave(nombre).equals(clave(materia.getNombre()))) exigirNombreUnico(nombre, idMateria);
         String antes = materia.getSigla() + " · " + materia.getNombre();
         if (!sigla.equalsIgnoreCase(materia.getSigla())) materia.setSiglaProvisional(false);
         materia.setSigla(sigla);
         materia.setNombre(nombre);
-        materiaRepository.save(materia);
+        guardar(materia);
         if (request.idsCarrera() != null) materiaCarreraService.asignar(idMateria, request.idsCarrera());
         auditoriaService.registrar("MATERIA_EDITADA", AuditoriaService.datos("materia", nombre, "sigla", sigla, "antes", antes));
         return de(idMateria);
@@ -106,11 +113,9 @@ public class MateriaCatalogoService {
 
     static final String[] COLUMNAS = {"sigla", "nombre", "carreras"};
 
-    /** Plantilla vacía con dos filas de ejemplo (CSV con «;» y BOM, para que Excel en español la abra en columnas). */
+    /** Plantilla con encabezados, separador «;» y BOM para Excel en español. */
     public byte[] plantillaCsv() {
-        return csv(List.of(
-                new String[]{"2010017", "Base de Datos I", "Ingeniería de Sistemas|Ingeniería Informática"},
-                new String[]{"2008019", "Cálculo I", "Ingeniería de Sistemas|Ingeniería Civil"}));
+        return csv(List.of());
     }
 
     public byte[] plantillaXlsx() {
@@ -150,7 +155,6 @@ public class MateriaCatalogoService {
      * código, separadas por «|»). Las siglas nuevas se crean; las que ya existen se actualizan (nombre y, si vienen,
      * carreras). Los errores se informan por fila y no detienen al resto.
      */
-    @Transactional
     public ImportacionMateriasResponse importar(byte[] archivo, String nombreArchivo) {
         if (archivo == null || archivo.length == 0) throw new IllegalArgumentException("El archivo está vacío.");
         String nombreArch = nombreArchivo == null ? "" : nombreArchivo.toLowerCase(Locale.ROOT);
@@ -175,7 +179,7 @@ public class MateriaCatalogoService {
             throw new IllegalArgumentException("El archivo tiene más de " + MAX_FILAS + " materias: divídelo en partes.");
         }
         List<Carrera> carreras = carreraRepository.findAll();
-        List<String> creadas = new ArrayList<>();
+        int creadas = 0;
         List<String> actualizadas = new ArrayList<>();
         List<String> sinCambios = new ArrayList<>();
         List<String> errores = new ArrayList<>();
@@ -190,41 +194,55 @@ public class MateriaCatalogoService {
                 if (!siglasDelArchivo.add(sigla)) throw new IllegalArgumentException("la sigla " + sigla + " está repetida en el archivo");
                 String campoCarreras = r.size() > 2 ? r.get(2) : "";
                 List<Integer> idsCarrera = carrerasDe(campoCarreras, carreras);
-                var existente = materiaRepository.findBySiglaIgnoreCase(sigla);
-                if (existente.isPresent()) {
-                    Materia m = existente.get();
-                    boolean cambiaNombre = !m.getNombre().equals(nombre);
-                    if (!clave(nombre).equals(clave(m.getNombre()))) exigirNombreUnico(nombre, m.getId());
-                    Set<Integer> actuales = new java.util.HashSet<>(materiaCarreraService.idsCarrera(m.getId()));
-                    boolean cambianCarreras = !campoCarreras.isBlank() && !actuales.equals(new java.util.HashSet<>(idsCarrera));
-                    if (!cambiaNombre && !cambianCarreras) { sinCambios.add(sigla); continue; }
-                    if (cambiaNombre) { m.setNombre(nombre); materiaRepository.save(m); }
-                    if (cambianCarreras) materiaCarreraService.asignar(m.getId(), idsCarrera);
-                    actualizadas.add(sigla);
-                    continue;
+                // Una violación de unicidad aborta la transacción PostgreSQL de esta fila.
+                var resultado = transaccionFila.execute(status -> importarFila(sigla, nombre, idsCarrera, !campoCarreras.isBlank()));
+                switch (resultado) {
+                    case CREADA -> creadas++;
+                    case ACTUALIZADA -> actualizadas.add(sigla);
+                    case SIN_CAMBIOS -> sinCambios.add(sigla);
                 }
-                exigirNombreUnico(nombre, null);
-                Materia materia = new Materia();
-                materia.setSigla(sigla);
-                materia.setNombre(nombre);
-                materia.setActiva(true);
-                materia = materiaRepository.save(materia);
-                if (!idsCarrera.isEmpty()) materiaCarreraService.asignar(materia.getId(), idsCarrera);
-                creadas.add(sigla);
             } catch (IllegalArgumentException | ControlIngresoException e) {
                 errores.add("Fila " + fila + ": " + e.getMessage());
             }
         }
-        if (!creadas.isEmpty() || !actualizadas.isEmpty()) {
-            auditoriaService.registrar("MATERIAS_IMPORTADAS", AuditoriaService.datos("creadas", creadas.size(),
+        if (creadas > 0 || !actualizadas.isEmpty()) {
+            auditoriaService.registrar("MATERIAS_IMPORTADAS", AuditoriaService.datos("creadas", creadas,
                     "actualizadas", actualizadas.isEmpty() ? null : actualizadas.size(),
                     "errores", errores.isEmpty() ? null : errores.size()));
         }
-        return new ImportacionMateriasResponse(creadas.size(), actualizadas, sinCambios, errores);
+        return new ImportacionMateriasResponse(creadas, actualizadas, sinCambios, errores);
+    }
+
+    private enum ResultadoFila { CREADA, ACTUALIZADA, SIN_CAMBIOS }
+
+    private ResultadoFila importarFila(String sigla, String nombre, List<Integer> idsCarrera, boolean conCarreras) {
+        var existente = materiaRepository.findBySiglaIgnoreCase(sigla);
+        if (existente.isPresent()) {
+            Materia materia = existente.get();
+            boolean cambiaNombre = !materia.getNombre().equals(nombre);
+            boolean cambianCarreras = conCarreras
+                    && !Set.copyOf(materiaCarreraService.idsCarrera(materia.getId())).equals(Set.copyOf(idsCarrera));
+            if (!cambiaNombre && !cambianCarreras) return ResultadoFila.SIN_CAMBIOS;
+            if (cambiaNombre) {
+                exigirNombreUnico(nombre, materia.getId());
+                materia.setNombre(nombre);
+                guardar(materia);
+            }
+            if (cambianCarreras) materiaCarreraService.asignar(materia.getId(), idsCarrera);
+            return ResultadoFila.ACTUALIZADA;
+        }
+
+        exigirNombreUnico(nombre, null);
+        Materia materia = new Materia();
+        materia.setSigla(sigla);
+        materia.setNombre(nombre);
+        materia.setActiva(true);
+        guardar(materia);
+        if (!idsCarrera.isEmpty()) materiaCarreraService.asignar(materia.getId(), idsCarrera);
+        return ResultadoFila.CREADA;
     }
 
     /** Compatibilidad: un CSV sin nombre de archivo. */
-    @Transactional
     public ImportacionMateriasResponse importar(byte[] archivo) {
         return importar(archivo, "materias.csv");
     }
@@ -301,18 +319,35 @@ public class MateriaCatalogoService {
         materiaRepository.findBySiglaIgnoreCase(sigla).filter(m -> !m.getId().equals(excepto)).ifPresent(m -> {
             throw new ControlIngresoException(HttpStatus.CONFLICT, "Ya existe la materia con sigla " + sigla + ": " + m.getNombre() + ".");
         });
+        exigirNombreUnico(nombre, excepto);
     }
 
-    /** Incluye materias desactivadas: se debe reutilizar o reactivar la existente. */
     private void exigirNombreUnico(String nombre, Integer excepto) {
-        String buscado = clave(nombre);
-        materiaRepository.findAll().stream()
-                .filter(m -> !java.util.Objects.equals(m.getId(), excepto) && clave(m.getNombre()).equals(buscado))
-                .findFirst().ifPresent(m -> {
+        materiaRepository.nombreEnConflicto(nombre, excepto).ifPresent(existente -> {
+            throw nombreDuplicado(existente);
+        });
+    }
+
+    private void guardar(Materia materia) {
+        try {
+            materiaRepository.saveAndFlush(materia);
+        } catch (DataIntegrityViolationException e) {
+            if (e.getCause() instanceof ConstraintViolationException violacion) {
+                if ("ux_materia_nombre_normalizado".equals(violacion.getConstraintName())) {
+                    throw nombreDuplicado(materia.getNombre());
+                }
+                if ("uq_sigla".equals(violacion.getConstraintName())) {
                     throw new ControlIngresoException(HttpStatus.CONFLICT,
-                            "Ya existe una materia con el nombre «" + m.getNombre() + "» (sigla " + m.getSigla()
-                                    + "). Edita o reutiliza la materia existente.");
-                });
+                            "Ya existe la materia con sigla " + materia.getSigla() + ".");
+                }
+            }
+            throw e;
+        }
+    }
+
+    private static ControlIngresoException nombreDuplicado(String nombre) {
+        return new ControlIngresoException(HttpStatus.CONFLICT, "Ya existe una materia con el nombre «" + nombre
+                + "». Edite la materia existente para asociarla a otras carreras.");
     }
 
     private Materia buscar(Integer idMateria) {
