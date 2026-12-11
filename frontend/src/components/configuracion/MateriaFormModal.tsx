@@ -26,7 +26,7 @@ function validarNombre(valor: string): string {
   const palabras = nombre.toLocaleLowerCase('es').match(/\p{L}+/gu) ?? []
   if (!palabras.some((p) => /[aeiouáéíóúü]/u.test(p))) return 'Escribe un nombre de materia reconocible, con vocales.'
   if (palabras.some((p) => p.length >= 5 && !/[aeiouáéíóúü]/u.test(p))
-    || (nombre.replace(/[^\p{L}0-9]/gu, '').length >= 6 && !/[aeiouáéíóúü]/u.test(nombre))) {
+    || (nombre.replace(/[^\p{L}0-9]/gu, '').length >= 6 && !/[aeiouáéíóúü]/iu.test(nombre))) {
     return 'Revisa el nombre: debe contener palabras con vocales.'
   }
   return ''
@@ -41,10 +41,13 @@ function mensajeDe(err: unknown, porDefecto: string): string {
  * Registrar o editar una materia, con el mismo formato que Registrar Estudiante: hoja inferior en el celular, centrado en
  * escritorio. Las carreras se eligen por facultad; las elegidas quedan como etiquetas (puede combinar varias facultades).
  */
-export default function MateriaFormModal({ materia, carreras, onClose, onGuardada }: {
+const claveNombre = (valor: string) => valor.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase()
+
+export default function MateriaFormModal({ materia, carreras, catalogo = [], onClose, onGuardada }: {
   /** null: nueva materia. */
   materia: MateriaConCarreras | null
   carreras: CarreraOption[]
+  catalogo?: MateriaConCarreras[]
   onClose: () => void
   onGuardada: (m: MateriaConCarreras) => void
 }) {
@@ -75,9 +78,18 @@ export default function MateriaFormModal({ materia, carreras, onClose, onGuardad
   })
   const pedirCerrar = () => (cambiado ? setDescartar(true) : onClose())
 
+  const validarNombreCatalogo = (valor: string) => {
+    const invalido = validarNombre(valor)
+    if (invalido) return invalido
+    const clave = claveNombre(valor)
+    if (materia && clave === claveNombre(materia.nombre)) return ''
+    const repetida = catalogo.find((m) => m.idMateria !== materia?.idMateria && claveNombre(m.nombre) === clave)
+    return repetida ? `Ya existe una materia con este nombre (${repetida.sigla}). Edita o reutiliza la materia existente.` : ''
+  }
+
   const guardar = async () => {
     if (guardando) return
-    const nuevosErrores = { sigla: validarSigla(sigla), nombre: validarNombre(nombre) }
+    const nuevosErrores = { sigla: validarSigla(sigla), nombre: validarNombreCatalogo(nombre) }
     setErroresCampo(nuevosErrores)
     if (nuevosErrores.sigla || nuevosErrores.nombre) { setError('Corrige los campos señalados para continuar.'); return }
     setGuardando(true)
@@ -86,7 +98,9 @@ export default function MateriaFormModal({ materia, carreras, onClose, onGuardad
       const payload = { sigla: sigla.trim(), nombre: nombre.trim(), idsCarrera: [...elegidas] }
       onGuardada(nueva ? await crearMateria(payload) : await editarMateria(materia.idMateria, payload))
     } catch (err) {
-      setError(mensajeDe(err, 'No se pudo guardar la materia. Revisa tu conexión e intenta de nuevo.'))
+      const mensaje = mensajeDe(err, 'No se pudo guardar la materia. Revisa tu conexión e intenta de nuevo.')
+      if (mensaje.startsWith('Ya existe una materia con el nombre')) setErroresCampo((prev) => ({ ...prev, nombre: mensaje }))
+      else setError(mensaje)
     } finally {
       setGuardando(false)
     }
@@ -119,7 +133,7 @@ export default function MateriaFormModal({ materia, carreras, onClose, onGuardad
               {erroresCampo.sigla && <span id="materia-sigla-error" role="alert" className="mt-1 block text-[11px] font-semibold text-[#B42318]">{erroresCampo.sigla}</span>}
             </label>
             <label className="block text-xs font-semibold text-[#011140]">Nombre de la materia <b className="text-red-500">*</b>
-              <input name="nombre" value={nombre} maxLength={100} aria-invalid={Boolean(erroresCampo.nombre)} aria-describedby={erroresCampo.nombre ? 'materia-nombre-error materia-nombre-conteo' : 'materia-nombre-conteo'} onChange={(e) => { setNombre(e.target.value); setErroresCampo((prev) => ({ ...prev, nombre: validarNombre(e.target.value) || undefined })) }} placeholder="Ej: Base de Datos I" className={`${inputClass} ${erroresCampo.nombre ? 'border-red-500' : ''}`} />
+              <input name="nombre" value={nombre} maxLength={100} aria-invalid={Boolean(erroresCampo.nombre)} aria-describedby={erroresCampo.nombre ? 'materia-nombre-error materia-nombre-conteo' : 'materia-nombre-conteo'} onChange={(e) => { setNombre(e.target.value); setErroresCampo((prev) => ({ ...prev, nombre: validarNombreCatalogo(e.target.value) || undefined })) }} placeholder="Ej: Base de Datos I" className={`${inputClass} ${erroresCampo.nombre ? 'border-red-500' : ''}`} />
               <span id="materia-nombre-conteo" className="mt-1 block text-right text-[10px] font-normal text-[#627A9B]">{nombre.length}/100 caracteres</span>
               {erroresCampo.nombre && <span id="materia-nombre-error" role="alert" className="mt-1 block text-[11px] font-semibold text-[#B42318]">{erroresCampo.nombre}</span>}
             </label>

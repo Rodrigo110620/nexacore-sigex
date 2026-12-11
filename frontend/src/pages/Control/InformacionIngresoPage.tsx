@@ -29,7 +29,8 @@ import {
 } from "../../services/reporteQrDuplicadoConsultaService";
 import useEnVivo from "../../hooks/useEnVivo";
 import ExpulsionesReporte from "../../components/control/ExpulsionesReporte";
-import { ETIQUETA_METODO_IDENTIFICACION } from "../../services/reporteQrDuplicadoService";
+import { ETIQUETA_METODO_IDENTIFICACION, IDENTIDAD_PRESENTE } from "../../services/reporteQrDuplicadoService";
+import IngresoOriginalResumen from "../../components/control/IngresoOriginalResumen";
 import ExcepcionesNoHabilitadoReporte from "../../components/control/ExcepcionesNoHabilitadoReporte";
 import TablePagination from "../../components/users/TablePagination";
 import { fechaHoraNumerica, formatFecha } from "../../utils/examenFormat";
@@ -128,7 +129,7 @@ export default function InformacionIngresoPage() {
   );
 
   useEffect(() => {
-    if (!reporteAbierto) return;
+    if (!reporteAbierto || reporteAbierto.tieneFoto === false) return;
     let vigente = true,
       url: string | null = null;
     obtenerFotoReporteQr(idExamen, reporteAbierto.idReporte).then((valor) => {
@@ -530,10 +531,14 @@ export default function InformacionIngresoPage() {
               </button>
             </header>
             <div className="space-y-3 overflow-y-auto px-4 py-3 text-sm">
+              {reporteAbierto.ingresoOriginal && <IngresoOriginalResumen ingreso={reporteAbierto.ingresoOriginal} />}
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2 break-words text-xs text-[#44546D]">
                 <div><dt>Estudiante identificado</dt><dd className="font-bold">{reporteAbierto.estudianteQr}</dd></div>
                 <div><dt>Identificación por</dt><dd className="font-bold">{ETIQUETA_METODO_IDENTIFICACION[reporteAbierto.metodoIdentificacion ?? "QR"]}</dd></div>
                 <div><dt>Persona que lo presentó</dt><dd className="font-bold">{reporteAbierto.nombresPresentado}</dd></div>
+                <div><dt>Identidad de la persona presente</dt><dd className="font-bold">
+                  {IDENTIDAD_PRESENTE[reporteAbierto.identidadPresente ?? "NO_SE_SABE"]}
+                </dd></div>
                 <div><dt>Documento</dt><dd className="font-bold">
                   {sinCarnet ? "No presentó carnet" : reporteAbierto.ciPresentado?.trim() || "CI no registrado"}
                 </dd></div>
@@ -562,7 +567,8 @@ export default function InformacionIngresoPage() {
                     className="max-h-44 w-full rounded-lg border border-[#DDE6F2] bg-[#F7F9FC] object-contain" />
                 ) : (
                   <p className="rounded-lg border border-dashed border-[#D3DDEA] p-3 text-center text-xs text-[#627A9B]">
-                    {fotoReporte === null ? "No se pudo cargar la fotografía." : "Cargando fotografía."}
+                    {reporteAbierto.tieneFoto === false ? "No se adjuntó una fotografía."
+                      : fotoReporte === null ? "No se pudo cargar la fotografía." : "Cargando fotografía."}
                   </p>
                 )}
               </section>

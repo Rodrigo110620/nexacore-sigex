@@ -58,6 +58,7 @@ public class MateriaCatalogoService {
         boolean provisional = request.sigla() == null || request.sigla().isBlank();
         String sigla = provisional ? sugerirSigla(nombre) : sigla(request.sigla());
         exigirUnica(sigla, nombre, null);
+        exigirNombreUnico(nombre, null);
         Materia materia = new Materia();
         materia.setSigla(sigla);
         materia.setNombre(nombre);
@@ -79,6 +80,7 @@ public class MateriaCatalogoService {
         String sigla = request.sigla() == null || request.sigla().isBlank() ? materia.getSigla() : sigla(request.sigla());
         String nombre = nombre(request.nombre());
         exigirUnica(sigla, nombre, idMateria);
+        if (!clave(nombre).equals(clave(materia.getNombre()))) exigirNombreUnico(nombre, idMateria);
         String antes = materia.getSigla() + " · " + materia.getNombre();
         if (!sigla.equalsIgnoreCase(materia.getSigla())) materia.setSiglaProvisional(false);
         materia.setSigla(sigla);
@@ -192,6 +194,7 @@ public class MateriaCatalogoService {
                 if (existente.isPresent()) {
                     Materia m = existente.get();
                     boolean cambiaNombre = !m.getNombre().equals(nombre);
+                    if (!clave(nombre).equals(clave(m.getNombre()))) exigirNombreUnico(nombre, m.getId());
                     Set<Integer> actuales = new java.util.HashSet<>(materiaCarreraService.idsCarrera(m.getId()));
                     boolean cambianCarreras = !campoCarreras.isBlank() && !actuales.equals(new java.util.HashSet<>(idsCarrera));
                     if (!cambiaNombre && !cambianCarreras) { sinCambios.add(sigla); continue; }
@@ -200,6 +203,7 @@ public class MateriaCatalogoService {
                     actualizadas.add(sigla);
                     continue;
                 }
+                exigirNombreUnico(nombre, null);
                 Materia materia = new Materia();
                 materia.setSigla(sigla);
                 materia.setNombre(nombre);
@@ -297,6 +301,18 @@ public class MateriaCatalogoService {
         materiaRepository.findBySiglaIgnoreCase(sigla).filter(m -> !m.getId().equals(excepto)).ifPresent(m -> {
             throw new ControlIngresoException(HttpStatus.CONFLICT, "Ya existe la materia con sigla " + sigla + ": " + m.getNombre() + ".");
         });
+    }
+
+    /** Incluye materias desactivadas: se debe reutilizar o reactivar la existente. */
+    private void exigirNombreUnico(String nombre, Integer excepto) {
+        String buscado = clave(nombre);
+        materiaRepository.findAll().stream()
+                .filter(m -> !java.util.Objects.equals(m.getId(), excepto) && clave(m.getNombre()).equals(buscado))
+                .findFirst().ifPresent(m -> {
+                    throw new ControlIngresoException(HttpStatus.CONFLICT,
+                            "Ya existe una materia con el nombre «" + m.getNombre() + "» (sigla " + m.getSigla()
+                                    + "). Edita o reutiliza la materia existente.");
+                });
     }
 
     private Materia buscar(Integer idMateria) {

@@ -1,6 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import ReporteQrDuplicadoModal from '../components/control/ReporteQrDuplicadoModal'
+import { consultarIngresoOriginal, registrarReporteQrDuplicado } from '../services/reporteQrDuplicadoService'
+
+vi.mock('../services/reporteQrDuplicadoService', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/reporteQrDuplicadoService')>(),
+  consultarIngresoOriginal: vi.fn().mockResolvedValue(null),
+  registrarReporteQrDuplicado: vi.fn().mockResolvedValue(42),
+}))
 const original = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
 afterEach(() => {
   if (original) Object.defineProperty(navigator, 'mediaDevices', original)
@@ -69,5 +76,25 @@ it('muestra el titular del QR y permite dejar vacía la observación incluso con
   fireEvent.click(screen.getByRole('button', { name: 'Otro motivo' }))
   fireEvent.click(screen.getByRole('button', { name: 'Registrar incidencia' }))
   expect(screen.queryByText(/descripción debe tener al menos/i)).not.toBeInTheDocument()
-  expect(screen.getByText('La fotografía es obligatoria.')).toBeInTheDocument()
+  expect(screen.getByText('Evidencia fotográfica (opcional)')).toBeInTheDocument()
+})
+
+it.each(['TITULAR', 'NO_TITULAR', 'NO_SE_SABE'])('muestra el ingreso previo y permite registrar identidad %s sin foto', async (identidad) => {
+  vi.mocked(consultarIngresoOriginal).mockResolvedValueOnce({
+    idRegistro: 99, fechaHora: '2026-12-09T09:50:00', tipoIngreso: 'MANUAL', registradoPor: 'Ana Control',
+  })
+  render(<ReporteQrDuplicadoModal idExamen={7} idEstudianteQr={10} titularQr="Luis Prueba" onClose={vi.fn()} />)
+  expect(await screen.findByText('Ingreso original · #99')).toBeInTheDocument()
+  expect(screen.getByText('Ana Control')).toBeInTheDocument()
+  expect(screen.getByText('Manual por CI / código SIS')).toBeInTheDocument()
+  expect(screen.getByText(/no confirma una suplantación ni bloquea automáticamente/)).toHaveTextContent('La decisión final corresponde al docente')
+  fireEvent.change(screen.getByRole('combobox', { name: /La persona presente es/ }), { target: { value: identidad } })
+  fireEvent.change(screen.getByLabelText('Nombres y apellidos'), { target: { value: 'Luis Prueba' } })
+  fireEvent.click(screen.getByRole('button', { name: 'No presentó carnet' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ingreso ya registrado por otra persona' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar incidencia' }))
+  expect(await screen.findByText(/Incidencia #42 registrada/)).toBeInTheDocument()
+  expect(registrarReporteQrDuplicado).toHaveBeenCalledWith(expect.objectContaining({
+    identidadPresente: identidad, foto: null, detalle: expect.stringContaining('Ingreso ya registrado por otra persona'),
+  }))
 })

@@ -12,7 +12,8 @@ import {
   X,
 } from "lucide-react";
 import { prepararFoto, validarArchivoFoto } from "../../utils/fotoEstudiante";
-import { ETIQUETA_METODO_IDENTIFICACION, registrarReporteQrDuplicado, type MetodoIdentificacionReporte } from "../../services/reporteQrDuplicadoService";
+import { consultarIngresoOriginal, ETIQUETA_METODO_IDENTIFICACION, IDENTIDAD_PRESENTE, registrarReporteQrDuplicado, type IdentidadPresente, type IngresoOriginal, type MetodoIdentificacionReporte } from "../../services/reporteQrDuplicadoService";
+import IngresoOriginalResumen from "./IngresoOriginalResumen";
 import { motivoIdentificadorFicticio } from "../../utils/identificacionValidators";
 import { sanitizeNombreInput, validateDocumento } from "../../utils/validators";
 import "./ReporteQrDuplicadoModal.css";
@@ -22,6 +23,7 @@ const motivos = [
   "Foto no coincide",
   "Datos del carnet",
   "Documento alterado",
+  "Ingreso ya registrado por otra persona",
   "Otro motivo",
 ] as const;
 type Motivo = (typeof motivos)[number];
@@ -57,6 +59,15 @@ export default function ReporteQrDuplicadoModal({
     [sinCarnet, setSinCarnet] = useState(false),
     [foto, setFoto] = useState<Blob | null>(null),
     [fotoNombre, setFotoNombre] = useState("");
+  const [identidadPresente, setIdentidadPresente] = useState<IdentidadPresente | "">("");
+  const [original, setOriginal] = useState<IngresoOriginal | null | "error">();
+  useEffect(() => {
+    const consulta = new AbortController();
+    consultarIngresoOriginal(idExamen, idEstudianteQr, consulta.signal)
+      .then((ingreso) => { if (!consulta.signal.aborted) setOriginal(ingreso); })
+      .catch(() => { if (!consulta.signal.aborted) setOriginal("error"); });
+    return () => consulta.abort();
+  }, [idExamen, idEstudianteQr]);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState(""),
     [enviando, setEnviando] = useState(false),
@@ -66,7 +77,7 @@ export default function ReporteQrDuplicadoModal({
   const limpiarError = (campo: string) => setErrores(prev => ({...prev, [campo]: ""}));
   const cerrar = () => {
     if (enviando) return;
-    if (!idReporte && (nombres || ci || sis || motivo || detalle || revisado || sinCarnet || foto)) setDescartar(true);
+    if (!idReporte && (nombres || ci || sis || motivo || detalle || revisado || sinCarnet || foto || identidadPresente)) setDescartar(true);
     else { detenerCamara(); onClose(); }
   };
   const errorCampo = (campo: string) => errores[campo] ? <p className="report-incidence-error" role="alert" id={`error-${campo}`}>{errores[campo]}</p> : null;
@@ -152,9 +163,9 @@ export default function ReporteQrDuplicadoModal({
     else if (sis) { const invalido = motivoIdentificadorFicticio('codigo', sis); if (invalido) campos.sis = invalido; }
     if (!motivo) campos.motivo = "Selecciona qué no coincide.";
     if (!revisado && !sinCarnet) campos.carnet = "Indica si revisaste el carnet o no fue presentado.";
-    if (!foto) campos.foto = "La fotografía es obligatoria.";
+    if (!identidadPresente) campos.identidad = "Indica si la persona presente es la titular.";
     setErrores(campos);
-    if (Object.keys(campos).length || !foto) { setError(""); return; }
+    if (Object.keys(campos).length || !identidadPresente) { setError(""); return; }
     const compuesto = `Documento presentado: ${sinCarnet ? "No presentó carnet." : "Carnet de identidad."}\nQué no coincide: ${motivo}.\nVerificación realizada: ${sinCarnet ? "La persona indicó no contar con su carnet." : "Carnet comparado con la persona presente."}${detalle.trim() ? `\nObservación adicional: ${detalle.trim()}` : ""}`;
     setEnviando(true);
     setError("");
@@ -172,6 +183,7 @@ export default function ReporteQrDuplicadoModal({
           detalle: compuesto,
           fechaHoraDispositivo: horaLocal(),
           foto,
+          identidadPresente,
         }),
       );
     } catch (e: unknown) {
@@ -218,15 +230,31 @@ export default function ReporteQrDuplicadoModal({
         ) : (
           <>
             <main className="report-incidence-form">
+              {original && original !== "error"
+                ? <IngresoOriginalResumen ingreso={original} />
+                : <p className="mb-3 text-xs text-[#44546D]" role="status">{original === undefined
+                    ? "Consultando el ingreso original…"
+                    : original === "error" ? "No se pudo consultar el ingreso original." : "No hay un ingreso previo registrado."}</p>}
               <div className="report-incidence-notice">
                 <Info size={17} />
                 <span>
                   Registra lo que observaste.{" "}
-                  <strong>Este reporte no confirma una suplantación.</strong>
+                  <strong>Este reporte no confirma una suplantación ni bloquea automáticamente al estudiante. La decisión final corresponde al docente después de revisar el caso.</strong>
                 </span>
               </div>
               <section className="report-incidence-section">
                 <p className="mb-3 text-sm">{metodoIdentificacion === "QR" ? "Titular del QR" : "Estudiante identificado"} <strong className="block">{titularQr}</strong></p>
+                <label className="report-incidence-detail mb-3">
+                  La persona presente es <b>*</b>
+                  <select className="mt-1 block w-full rounded-md border border-[#DDE6F2] bg-white p-2"
+                    value={identidadPresente} aria-invalid={Boolean(errores.identidad)}
+                    onChange={(e) => { setIdentidadPresente(e.target.value as IdentidadPresente | ""); limpiarError("identidad"); }}>
+                    <option value="">Selecciona una opción</option>
+                    {Object.entries(IDENTIDAD_PRESENTE).map(([valor, etiqueta]) =>
+                      <option key={valor} value={valor}>{etiqueta}</option>)}
+                  </select>
+                  {errorCampo("identidad")}
+                </label>
                 <div className="report-incidence-section-head">
                   <h3>{metodoIdentificacion === "QR" ? "Datos de la persona que presentó el QR" : "Datos de la persona que presentó el identificador"}</h3>
                   <span>* Obligatorio</span>
@@ -340,7 +368,7 @@ export default function ReporteQrDuplicadoModal({
               <section className="report-incidence-photo">
                 <div className="report-incidence-section-head">
                   <h3>
-                    Evidencia fotográfica <b>*</b>
+                    Evidencia fotográfica (opcional)
                   </h3>
                   <span>Uso interno</span>
                 </div>
