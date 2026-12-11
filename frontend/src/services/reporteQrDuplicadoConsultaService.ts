@@ -1,5 +1,5 @@
 import api from './api'
-import type { MetodoIdentificacionReporte } from './reporteQrDuplicadoService'
+import type { IdentidadPresente, IngresoOriginal, MetodoIdentificacionReporte } from './reporteQrDuplicadoService'
 
 export interface ReporteQrDuplicado {
   idReporte: number; estudianteQr: string; codigoSisQr: string | null
@@ -8,6 +8,9 @@ export interface ReporteQrDuplicado {
   qrVencido?: boolean
   metodoIdentificacion?: MetodoIdentificacionReporte
   idEstudianteQr?: number
+  identidadPresente?: IdentidadPresente
+  tieneFoto?: boolean
+  ingresoOriginal?: IngresoOriginal | null
 }
 
 /** Un reporte sin revisar de cualquier examen («QR duplicados reportados» del inicio del ADMIN). */
