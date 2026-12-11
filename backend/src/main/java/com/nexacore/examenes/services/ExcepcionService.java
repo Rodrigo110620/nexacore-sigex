@@ -1,12 +1,15 @@
 package com.nexacore.examenes.services;
 
 import com.nexacore.examenes.dto.RegistrarExceptionRequest;
+import com.nexacore.examenes.exceptions.ControlIngresoException;
 import com.nexacore.examenes.models.Estudiante;
 import com.nexacore.examenes.models.Examen;
 import com.nexacore.examenes.models.ExcepcionNoHabilitado;
 import com.nexacore.examenes.models.Notificacion;
 import com.nexacore.examenes.models.Usuario;
 import com.nexacore.examenes.repositories.*;
+import com.nexacore.examenes.utils.EstadoExamen;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +24,8 @@ public class ExcepcionService {
     private final NotificacionService notificacionService;
     private final AmbienteRepository ambienteRepo;
     private final SesionExamenService sesionExamenService;
+    private final AsistenciaExamenRepository asistenciaRepo;
+    private final AuditoriaService auditoria;
 
     public ExcepcionService(
             ExcepcionNoHabilitadoRepository excepcionRepo,
@@ -30,7 +35,9 @@ public class ExcepcionService {
             ExamenRepository examenRepo,
             NotificacionService notificacionService,
             AmbienteRepository ambienteRepo,
-            SesionExamenService sesionExamenService) {
+            SesionExamenService sesionExamenService,
+            AsistenciaExamenRepository asistenciaRepo,
+            AuditoriaService auditoria) {
         this.notificacionService = notificacionService;
         this.ambienteRepo = ambienteRepo;
         this.sesionExamenService = sesionExamenService;
@@ -39,6 +46,8 @@ public class ExcepcionService {
         this.usuarioRepo = usuarioRepo;
         this.intentoIngresoRepo = intentoIngresoRepo;
         this.examenRepo = examenRepo;
+        this.asistenciaRepo = asistenciaRepo;
+        this.auditoria = auditoria;
     }
 
     @Transactional
@@ -52,6 +61,23 @@ public class ExcepcionService {
 
         Examen examen = examenRepo.findFirstByIdIdExamen(req.idExamen())
                 .orElseThrow(() -> new IllegalArgumentException("Examen no encontrado"));
+
+        boolean solicitud = ExcepcionNoHabilitado.SOLICITUD_HABILITACION.equals(req.accionTomada());
+        if (solicitud) {
+            var asistencia = asistenciaRepo.buscarParaAutorizar(est.getId(), req.idExamen()).orElseThrow(() ->
+                    new ControlIngresoException(HttpStatus.CONFLICT, "El estudiante debe estar asociado al examen."));
+            verificarControlAbierto(asistencia.getExamen(), asistenciaRepo.obtenerFechaHoraServidor());
+            if (Boolean.TRUE.equals(asistencia.getHabilitado()) || asistencia.getFechaHoraIngreso() != null) {
+                throw new ControlIngresoException(HttpStatus.CONFLICT, "El estudiante ya está habilitado o ingresó al examen.");
+            }
+            var cierre = sesionExamenService.ultimoCierre(req.idExamen());
+            boolean pendiente = excepcionRepo.findByIdEstudianteAndIdExamenOrderByFechaHoraDesc(est.getId(), req.idExamen())
+                    .stream().anyMatch(x -> ExcepcionNoHabilitado.SOLICITUD_HABILITACION.equals(x.getAccionTomada())
+                            && x.getHabilitadaEn() == null && (cierre == null || x.getFechaHora().isAfter(cierre)));
+            if (pendiente) {
+                throw new ControlIngresoException(HttpStatus.CONFLICT, "Ya existe una solicitud de habilitación pendiente para este estudiante.");
+            }
+        }
 
         Integer idAmbienteFinal = req.idAmbiente();
         if (idAmbienteFinal == null || idAmbienteFinal == 0) {
@@ -109,11 +135,52 @@ public class ExcepcionService {
         // 3. Avisar a ADMIN, CONTROL y al DOCENTE del examen (como los demás reportes del control).
         notificacionService.emitirCambio(NotificacionService.CAMBIO_INGRESO, req.idExamen(), req.idEstudiante());
         notificacionService.publicar(Notificacion.EXCEPCION_NO_HABILITADO,
-                "Excepción de no habilitado: " + est.getNombre() + " " + est.getApellidos(),
+                (solicitud ? "Solicitud de habilitación excepcional: " : "Excepción de no habilitado: ")
+                        + est.getNombre() + " " + est.getApellidos(),
                 notificacionService.materia(req.idExamen()) + " · " + detalles
                         + " · Registrada por " + user.getNombre() + " " + user.getApellidos(),
                 req.idExamen(), est.getId(), "/dashboard/control/" + req.idExamen() + "/informacion",
                 emailUsuarioControl);
+    }
+
+    @Transactional
+    public void habilitarPorExcepcion(Integer idExamen, Integer idExcepcion) {
+        var solicitud = excepcionRepo.findByIdAndIdExamen(idExcepcion, idExamen).orElseThrow(() ->
+                new ControlIngresoException(HttpStatus.NOT_FOUND, "No se encontró la solicitud de habilitación."));
+        if (!ExcepcionNoHabilitado.SOLICITUD_HABILITACION.equals(solicitud.getAccionTomada())) {
+            throw new ControlIngresoException(HttpStatus.CONFLICT, "La incidencia no es una solicitud de habilitación.");
+        }
+        if (solicitud.getHabilitadaEn() != null) return;
+        var asistencia = asistenciaRepo.buscarParaAutorizar(solicitud.getIdEstudiante(), idExamen).orElseThrow(() ->
+                new ControlIngresoException(HttpStatus.CONFLICT, "El estudiante ya no está asociado al examen."));
+        var cierre = sesionExamenService.ultimoCierre(idExamen);
+        if (cierre != null && !solicitud.getFechaHora().isAfter(cierre)) {
+            throw new ControlIngresoException(HttpStatus.CONFLICT, "La solicitud corresponde a una sesión anterior.");
+        }
+        var ahora = asistenciaRepo.obtenerFechaHoraServidor();
+        verificarControlAbierto(asistencia.getExamen(), ahora);
+        if (asistencia.getFechaHoraIngreso() != null && !Boolean.TRUE.equals(asistencia.getHabilitado())) {
+            throw new ControlIngresoException(HttpStatus.CONFLICT, "El estudiante ya tiene un ingreso registrado.");
+        }
+        Boolean habilitadoAntes = asistencia.getHabilitado();
+        asistencia.setHabilitado(true);
+        asistencia.setMotivoInhabilitacion(null);
+        solicitud.setHabilitadaEn(ahora);
+        auditoria.registrar("HABILITACION_ACTUALIZADA", AuditoriaService.datos(
+                "idExamen", idExamen, "idParalelo", asistencia.getIdParalelo(), "estado", "HABILITADO",
+                "idExcepcion", idExcepcion, "estudiantes", java.util.List.of(java.util.Map.of(
+                        "idEstudiante", solicitud.getIdEstudiante(),
+                        "estadoAnterior", habilitadoAntes == null ? "PENDIENTE" : habilitadoAntes ? "HABILITADO" : "NO_HABILITADO"))));
+        notificacionService.emitirCambio(NotificacionService.CAMBIO_HABILITACION, idExamen, solicitud.getIdEstudiante());
+    }
+
+    private static void verificarControlAbierto(Examen examen, java.time.LocalDateTime ahora) {
+        String estado = EstadoExamen.de(examen, ahora);
+        var apertura = EstadoExamen.aperturaControl(examen);
+        if (EstadoExamen.CANCELADO.equals(estado) || EstadoExamen.FINALIZADO.equals(estado)
+                || apertura == null || ahora.isBefore(apertura)) {
+            throw new ControlIngresoException(HttpStatus.CONFLICT, "El control de ingreso de este examen está cerrado.");
+        }
     }
 
     /**
@@ -139,7 +206,7 @@ public class ExcepcionService {
             return new com.nexacore.examenes.dto.ExcepcionNoHabilitadoResponse(x.getId(), x.getIdEstudiante(),
                     e == null ? null : (e.getNombre() + " " + e.getApellidos()).trim(), e == null ? null : e.getCodigoSis(),
                     x.getMotivoInhabilitacion(), x.getAccionTomada(), x.getObservaciones(), ambientes.get(x.getIdAmbiente()),
-                    u == null ? null : (u.getNombre() + " " + u.getApellidos()).trim(), x.getFechaHora(), x.getIdExamen());
+                    u == null ? null : (u.getNombre() + " " + u.getApellidos()).trim(), x.getFechaHora(), x.getIdExamen(), x.getHabilitadaEn());
         }).toList();
     }
 

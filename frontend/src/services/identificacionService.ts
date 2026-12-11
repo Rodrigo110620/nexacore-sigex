@@ -14,6 +14,8 @@ export interface EstudianteIdentificado {
   fotoUrl: string | null
   estado: 'HABILITADO' | 'DESHABILITADO' | 'NO_VINCULADO'
   motivoInhabilitacion?: string | null
+  ingresoRegistrado?: boolean
+  qrVencido?: boolean
   /** REGULAR o POSTULANTE. */
   condicion?: string | null
 }
@@ -37,6 +39,6 @@ export async function identificarQr(idExamen: number, contenido: string): Promis
   const { data } = await api.post<EstudianteIdentificado>(
     `/examenes/${idExamen}/estudiantes/identificar-qr`, { contenido },
   )
-  guardarEstudianteControl(idExamen, data)
+  if (!data.qrVencido) guardarEstudianteControl(idExamen, data)
   return data
 }

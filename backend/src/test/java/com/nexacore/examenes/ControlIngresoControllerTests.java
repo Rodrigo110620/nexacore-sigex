@@ -63,6 +63,26 @@ class ControlIngresoControllerTests {
 
     @Test
     @WithMockUser(username = "docente@sigex.test", roles = "DOCENTE")
+    void docentePuedeAprobarSoloSolicitudesDeSuExamen() throws Exception {
+        var docente = new com.nexacore.examenes.models.Usuario();
+        docente.setId(7);
+        when(usuarios.findByEmail("docente@sigex.test")).thenReturn(java.util.Optional.of(docente));
+        when(examenes.perteneceADocente(20, 7)).thenReturn(true);
+        mockMvc.perform(post("/control-ingresos/examen/20/excepciones-no-habilitado/1/habilitar")).andExpect(status().isNoContent());
+        mockMvc.perform(post("/control-ingresos/examen/21/excepciones-no-habilitado/1/habilitar")).andExpect(status().isForbidden());
+        org.mockito.Mockito.verify(excepcionService).habilitarPorExcepcion(20, 1);
+    }
+
+    @Test
+    @WithMockUser(username = "control@sigex.test", roles = "CONTROL")
+    void controlNoPuedeAprobarLaSolicitudAunqueEsteAsignado() throws Exception {
+        controlAsignado("control@sigex.test");
+        mockMvc.perform(post("/control-ingresos/examen/20/excepciones-no-habilitado/1/habilitar")).andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(excepcionService);
+    }
+
+    @Test
+    @WithMockUser(username = "docente@sigex.test", roles = "DOCENTE")
     void docenteControlaSuExamenSinNecesitarRolControl() throws Exception {
         var docente = new com.nexacore.examenes.models.Usuario();
         docente.setId(7);

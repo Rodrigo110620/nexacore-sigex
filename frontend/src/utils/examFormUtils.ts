@@ -58,8 +58,7 @@ export function minutesBetween(start: string, end: string): number | null {
   return diff > 0 ? diff : null
 }
 
-export function todayISO(): string {
-  const now = new Date()
+export function todayISO(now: Date = new Date()): string {
   const y = now.getFullYear()
   const m = String(now.getMonth() + 1).padStart(2, '0')
   const d = String(now.getDate()).padStart(2, '0')
@@ -71,15 +70,17 @@ export function todayISO(): string {
  * Si ya no quedan horas hoy, «24:00» (no hay ninguna disponible).
  */
 export function horaMinimaInicio(fecha: string, ahora: Date = new Date()): string | undefined {
-  if (!fecha || fecha !== todayISO()) return undefined
-  const minutos = Math.ceil((ahora.getHours() * 60 + ahora.getMinutes() + 1) / 5) * 5
+  if (!fecha || fecha !== todayISO(ahora)) return undefined
+  const minutos = Math.ceil((ahora.getHours() * 60 + ahora.getMinutes()) / 5) * 5
   if (minutos >= 24 * 60) return '24:00'
   return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`
 }
 
 /** Hora mínima para el fin: 5 minutos después del inicio (si el inicio está completo). */
-export function horaMinimaFin(inicio: string): string | undefined {
-  const a = parseHora24(inicio)
+export function horaMinimaFin(inicio: string, minimoInicio?: string): string | undefined {
+  if (minimoInicio === '24:00') return minimoInicio
+  const inicioPosible = parseHora24(inicio) && (!minimoInicio || inicio >= minimoInicio) ? inicio : minimoInicio
+  const a = inicioPosible ? parseHora24(inicioPosible) : null
   if (!a) return undefined
   const minutos = a.h * 60 + a.m + 5
   if (minutos >= 24 * 60) return '24:00'

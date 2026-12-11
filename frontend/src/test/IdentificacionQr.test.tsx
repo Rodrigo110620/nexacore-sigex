@@ -117,6 +117,49 @@ describe('Identificación por QR', () => {
     expect(screen.getByLabelText('Ingresa el Código Universitario:')).toBeInTheDocument()
   })
 
+  it.each(['SIGEX2.qr-del-correo', 'SIGEX3.qr-vigente'])(
+    'al reescanear %s muestra al titular y abre el reporte directamente',
+    async (contenido) => {
+      vi.mocked(identificarQr).mockResolvedValueOnce({
+        idEstudiante: 23, nombre: 'María José', apellidos: 'González Flores', codigoSis: '202104010',
+        ci: '7489210', carrera: null, fotoUrl: null, estado: 'HABILITADO', ingresoRegistrado: true,
+      })
+      renderPage()
+      await screen.findByText('Apunta la cámara y alinea el código dentro del recuadro.')
+
+      act(() => qr.leer({ data: contenido }))
+
+      const reportar = await screen.findByRole('button', { name: 'Reportar incidencia' })
+      expect(screen.getByText(/Este QR pertenece a/)).toHaveTextContent('Este QR pertenece a María José González Flores.')
+      expect(screen.getByText(/Su ingreso a este examen ya está registrado/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Ver ingreso registrado' })).toBeEnabled()
+      fireEvent.click(reportar)
+      expect(screen.getByRole('dialog', { name: 'Reportar incidencia' })).toHaveTextContent('Titular del QR María José González Flores')
+      expect(identificarEstudiante).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar formulario' }))
+      await screen.findByText('Apunta la cámara y alinea el código dentro del recuadro.')
+      expect(screen.queryByRole('button', { name: 'Reportar incidencia' })).not.toBeInTheDocument()
+    },
+  )
+
+  it('bloquea el ingreso con un QR vencido y abre el reporte para el titular', async () => {
+    const contenido = 'SIGEX3.credencial-vencida-de-prueba'
+    vi.mocked(identificarQr).mockResolvedValueOnce({
+      idEstudiante: 23, nombre: 'María José', apellidos: 'González Flores', codigoSis: '202104010',
+      ci: '7489210', carrera: null, fotoUrl: null, estado: 'HABILITADO', qrVencido: true, ingresoRegistrado: false,
+    })
+    renderPage()
+    await screen.findByText('Apunta la cámara y alinea el código dentro del recuadro.')
+    act(() => qr.leer({ data: contenido }))
+
+    expect(await screen.findByText('Código QR vencido')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Reportar incidencia' }))
+    expect(screen.getByRole('dialog', { name: 'Reportar incidencia' })).toHaveTextContent('Titular del QR María José González Flores')
+    expect(screen.queryByText(contenido)).not.toBeInTheDocument()
+  })
+
   it('permite volver a escanear un segundo QR válido tras verificar el primero', async () => {
     renderPage()
     await screen.findByText('Apunta la cámara y alinea el código dentro del recuadro.')

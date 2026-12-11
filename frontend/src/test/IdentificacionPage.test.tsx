@@ -111,6 +111,25 @@ describe('IdentificacionPage', () => {
     expect(screen.getByText('Detalle del examen')).toBeInTheDocument()
   })
 
+  it.each([
+    ['ci', 'Carnet / CI', '7489210', 'CI'],
+    ['codigo', 'Código Universitario', '202104010', 'código SIS'],
+  ])('permite reportar una identificación duplicada por %s desde la búsqueda', async (tipo, campo, valor, metodo) => {
+    mockedIdentificar.mockResolvedValue({ ...estudiante('HABILITADO'), ingresoRegistrado: true })
+    renderPage(['CONTROL'], `/dashboard/control/7/identificar?modo=${tipo}`)
+    fireEvent.change(screen.getByLabelText(`Ingresa el ${campo}:`), { target: { value: valor } })
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    const reportar = await screen.findByRole('button', { name: 'Reportar incidencia' })
+    expect(mockedIdentificar).toHaveBeenLastCalledWith(7, tipo, valor)
+    expect(screen.getByText(/consultado pertenece a/)).toHaveTextContent(`El ${metodo} consultado pertenece a María José González Flores.`)
+    expect(screen.getByRole('button', { name: 'Ver ingreso registrado' })).toBeEnabled()
+    fireEvent.click(reportar)
+    const reporte = screen.getByRole('dialog', { name: 'Reportar incidencia' })
+    expect(within(reporte).getByText(`IDENTIFICACIÓN POR ${metodo.toUpperCase()}`)).toBeInTheDocument()
+    expect(reporte).toHaveTextContent('Estudiante identificado María José González Flores')
+  })
+
   it('HABILITADO: Continuar abre la verificación y su Continuar lleva a ACCS-02', async () => {
     mockedIdentificar.mockResolvedValue(estudiante('HABILITADO'))
     renderPage()

@@ -15,10 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * BUG 1 (QA): el docente registra el aforo de un aula que no lo tiene al programar su examen, sin depender
- * del ADMIN. Cambiar un aforo ya registrado sigue siendo del ADMIN: afecta el reparto de otros exámenes.
- */
+/** Permisos y persistencia del aforo en el catálogo de ambientes. */
 @SpringBootTest
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
@@ -40,16 +37,16 @@ class AforoAmbienteTests {
     }
 
     @Test
-    void elDocenteRegistraElAforoQueFaltaPeroNoCambiaUnoRegistrado() throws Exception {
+    void elDocenteRegistraYActualizaElAforoDelAula() throws Exception {
         Integer id = aulaSinAforo("AULA-AFORO-1");
         aforo(id, 40, "DOCENTE").andExpect(status().isOk()).andExpect(jsonPath("$.capacidad").value(40));
         // Volver a mandar el mismo aforo no es un cambio.
         aforo(id, 40, "DOCENTE").andExpect(status().isOk());
-        aforo(id, 25, "DOCENTE").andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.mensaje").value("El aforo de AULA-AFORO-1 ya está registrado (40). Para cambiarlo, pide al administrador."));
-        assertThat(ambienteRepository.findById(id).orElseThrow().getCapacidad()).isEqualTo(40);
-
-        aforo(id, 25, "ADMIN").andExpect(status().isOk()).andExpect(jsonPath("$.capacidad").value(25));
+        aforo(id, 25, "DOCENTE").andExpect(status().isOk()).andExpect(jsonPath("$.capacidad").value(25));
+        assertThat(ambienteRepository.findById(id).orElseThrow().getCapacidad()).isEqualTo(25);
+        aforo(id, 1001, "DOCENTE").andExpect(status().isBadRequest());
+        assertThat(ambienteRepository.findById(id).orElseThrow().getCapacidad()).isEqualTo(25);
+        aforo(id, 30, "ADMIN").andExpect(status().isOk()).andExpect(jsonPath("$.capacidad").value(30));
     }
 
     @Test

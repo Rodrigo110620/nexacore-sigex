@@ -197,4 +197,11 @@ public class ControlIngresoController {
                 "motivo", request.motivoInhabilitacion(), "accion", request.accionTomada()));
         return ResponseEntity.ok().build();
     }
+
+    @PreAuthorize("@examenAccesoService.puedeGestionarHabilitacion(#idExamen, authentication)")
+    @PostMapping("/examen/{idExamen}/excepciones-no-habilitado/{idExcepcion}/habilitar")
+    public ResponseEntity<Void> habilitarPorExcepcion(@PathVariable Integer idExamen, @PathVariable Integer idExcepcion) {
+        excepcionService.habilitarPorExcepcion(idExamen, idExcepcion);
+        return ResponseEntity.noContent().build();
+    }
 }

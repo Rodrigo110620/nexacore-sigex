@@ -99,6 +99,20 @@ class IdentificacionServiceTests {
         assertNull(respuesta.fotoUrl());
     }
 
+    @ParameterizedTest
+    @CsvSource({"SIGEX2.qr-fijo", "SIGEX3.qr-temporal"})
+    void identificaAlTitularDelQrConIngresoYaRegistrado(String contenido) {
+        when(examenRepository.existsByIdIdExamen(ID_EXAMEN)).thenReturn(true);
+        when(qrEstudianteService.validar(contenido)).thenReturn("201901234");
+        when(estudianteRepository.identificarPorCodigoSis("201901234", ID_EXAMEN))
+                .thenReturn(Optional.of(fila(ID_EXAMEN, true, LocalDateTime.of(2026, 12, 9, 10, 0))));
+
+        IdentificacionResponse respuesta = identificacionService.identificarQr(ID_EXAMEN, contenido);
+
+        assertEquals(23, respuesta.idEstudiante());
+        assertTrue(respuesta.ingresoRegistrado());
+    }
+
     @Test
     void rechazaEstudianteInexistenteYTipoInvalido() {
         when(examenRepository.existsByIdIdExamen(ID_EXAMEN)).thenReturn(true);

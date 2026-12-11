@@ -6,6 +6,7 @@ import InformacionIngresoPage from '../pages/Control/InformacionIngresoPage'
 import * as intentos from '../services/intentoIngresoService'
 import * as controles from '../services/controlIngresoService'
 import * as reportes from '../services/reporteQrDuplicadoConsultaService'
+import { AuthContext, type AuthContextType } from '../context/authContextObjeto'
 
 vi.mock('../components/layout/PanelLayout', () => ({
   default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -139,16 +140,16 @@ describe('InformacionIngresoPage (ACCS-02 / ACCS-05)', () => {
 })
 
 it.each([
-  [true, '74839201', '74839201'],
-  [false, null, 'No presentó carnet'],
-  [true, null, 'CI no registrado'],
-])('el detalle presenta el número de CI o su ausencia: %s / %s', async (presentoCarnet, ciPresentado, esperado) => {
+  [true, '74839201', '74839201', 'CI', 'CI'],
+  [false, null, 'No presentó carnet', 'CODIGO_SIS', 'código SIS'],
+  [true, null, 'CI no registrado', undefined, 'QR'],
+] as const)('el detalle presenta el documento y el método de identificación: %s / %s', async (presentoCarnet, ciPresentado, esperado, metodoIdentificacion, metodoVisible) => {
   vi.mocked(intentos.listarIntentosIngreso).mockResolvedValue([])
   vi.mocked(controles.listarRegistrosControlExamen).mockResolvedValue([])
   vi.mocked(reportes.listarReportesQrDuplicado).mockResolvedValue([{
     idReporte: 991, estudianteQr: 'Ana Prueba', codigoSisQr: '202104010', nombresPresentado: 'Persona Observada',
     ciPresentado, presentoCarnet, codigoSisPresentado: null, detalle: 'Documento presentado: Carnet de identidad.',
-    personalControl: 'Carla Control', estado: 'PENDIENTE', fechaHora: '2026-10-29T10:00:00',
+    personalControl: 'Carla Control', estado: 'PENDIENTE', fechaHora: '2026-10-29T10:00:00', metodoIdentificacion,
   }])
   render(<MemoryRouter initialEntries={['/dashboard/control/7/informacion']}><Routes><Route path="/dashboard/control/:idExamen/informacion" element={<InformacionIngresoPage />} /></Routes></MemoryRouter>)
   await screen.findByText('1 intento observado')
@@ -156,5 +157,36 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: 'Ver detalles' }))
   const dialogo = await screen.findByRole('dialog', { name: 'Detalles de incidencia' })
   expect(within(dialogo).getAllByText(esperado).length).toBeGreaterThan(0)
+  expect(within(dialogo).getByText('Identificación por').nextElementSibling).toHaveTextContent(metodoVisible)
 
+})
+
+it.each([
+  ['DOCENTE', 'PENDIENTE', false, true],
+  ['CONTROL', 'PENDIENTE', false, false],
+  ['DOCENTE', 'PRUEBA', false, false],
+  ['DOCENTE', 'PENDIENTE', true, false],
+] as const)('expone el acceso a expulsión según rol y vigencia del reporte (%s, %s, %s)', async (rol, estado, qrVencido, mostrar) => {
+  vi.mocked(intentos.listarIntentosIngreso).mockResolvedValue([])
+  vi.mocked(controles.listarRegistrosControlExamen).mockResolvedValue([])
+  vi.mocked(reportes.listarReportesQrDuplicado).mockResolvedValue([{
+    idReporte: 20, idEstudianteQr: 45, estudianteQr: 'Titular de Prueba', codigoSisQr: '202104010',
+    nombresPresentado: 'Otra Persona', ciPresentado: null, presentoCarnet: false, codigoSisPresentado: null,
+    detalle: '', personalControl: 'Carla Control', estado, fechaHora: '2026-12-09T10:00:00', qrVencido,
+  }])
+  const auth: AuthContextType = {
+    token: 'sesion', nombre: 'Usuario', roles: [rol], permisos: null, isAuthenticated: true, isAdmin: false,
+    login: vi.fn(), logout: vi.fn(),
+  }
+  render(<AuthContext.Provider value={auth}>
+    <MemoryRouter initialEntries={['/dashboard/control/7/informacion?pestana=intentos']}>
+      <Routes><Route path="/dashboard/control/:idExamen/informacion" element={<InformacionIngresoPage />} /></Routes>
+    </MemoryRouter>
+  </AuthContext.Provider>)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver detalles' }))
+  const dialogo = screen.getByRole('dialog', { name: 'Detalles de incidencia' })
+  const enlace = within(dialogo).queryByRole('link', { name: 'Ir a expulsar' })
+  if (mostrar) expect(enlace).toHaveAttribute('href', '/dashboard/control/7?estudiante=45')
+  else expect(enlace).not.toBeInTheDocument()
 })

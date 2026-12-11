@@ -24,7 +24,6 @@ function renderEditor(props: Partial<Parameters<typeof AulasAdicionalesEditor>[0
       idPrincipal="1"
       value={[]}
       onChange={onChange}
-      esAdmin
       onAforoGuardado={onAforoGuardado}
       modoReparto="ALFABETICO"
       onModoRepartoChange={onModoRepartoChange}
@@ -72,7 +71,7 @@ describe('AulasAdicionalesEditor', () => {
     expect(screen.queryByText(/Aforo \d|Capacidad total/)).not.toBeInTheDocument()
   })
 
-  it('el admin puede editar el aforo de un aula que ya lo tiene', async () => {
+  it('permite editar el aforo de un aula adicional que ya lo tiene', async () => {
     vi.mocked(ambienteService.actualizarAforo).mockResolvedValue({ ...AMBIENTES[1], capacidad: 100 })
     const { onAforoGuardado } = renderEditor({ value: [2] })
 
@@ -86,7 +85,7 @@ describe('AulasAdicionalesEditor', () => {
     expect(onAforoGuardado).toHaveBeenCalledWith(expect.objectContaining({ id: 2, capacidad: 100 }))
   })
 
-  it('el admin registra el aforo de un aula que no lo tiene', async () => {
+  it('registra el aforo de un aula que no lo tiene', async () => {
     vi.mocked(ambienteService.actualizarAforo).mockResolvedValue({ ...AMBIENTES[2], capacidad: 35 })
     const { onAforoGuardado } = renderEditor({ value: [3] })
 
@@ -98,24 +97,24 @@ describe('AulasAdicionalesEditor', () => {
     expect(onAforoGuardado).toHaveBeenCalledWith(expect.objectContaining({ id: 3, capacidad: 35 }))
   })
 
-  it('BUG 1 (QA): el docente registra el aforo que falta, pero no cambia uno ya registrado', async () => {
-    vi.mocked(ambienteService.actualizarAforo).mockResolvedValue({ ...AMBIENTES[2], capacidad: 35 })
-    const { onAforoGuardado } = renderEditor({ value: [3], esAdmin: false })
-    expect(screen.getByText('Registra cuántos estudiantes caben. Después, solo el administrador podrá cambiarlo.')).toBeInTheDocument()
-    // Las aulas con aforo no se pueden editar: solo el ADMIN tiene «Editar aforo».
-    expect(screen.queryByRole('button', { name: /Editar aforo/ })).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Aforo (cuántos caben):'), { target: { value: '35' } })
+  it('permite editar el aforo del aula principal incluso si es la única', async () => {
+    vi.mocked(ambienteService.actualizarAforo).mockResolvedValue({ ...AMBIENTES[0], capacidad: 35 })
+    const { onAforoGuardado } = renderEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar aforo' }))
+    const campo = screen.getByLabelText('Aforo:')
+    expect(campo).toHaveValue(40)
+    fireEvent.change(campo, { target: { value: '35' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar aforo' }))
-    await waitFor(() => expect(ambienteService.actualizarAforo).toHaveBeenCalledWith(3, 35))
-    expect(onAforoGuardado).toHaveBeenCalledWith(expect.objectContaining({ id: 3, capacidad: 35 }))
+    await waitFor(() => expect(ambienteService.actualizarAforo).toHaveBeenCalledWith(1, 35))
+    expect(onAforoGuardado).toHaveBeenCalledWith(expect.objectContaining({ id: 1, capacidad: 35 }))
   })
 
   it('si el servidor rechaza el aforo, muestra su motivo', async () => {
-    vi.mocked(ambienteService.actualizarAforo).mockRejectedValue({ response: { data: { mensaje: 'El aforo de 692F ya está registrado (40). Para cambiarlo, pide al administrador.' } } })
-    renderEditor({ value: [3], esAdmin: false })
+    vi.mocked(ambienteService.actualizarAforo).mockRejectedValue({ response: { data: { mensaje: 'El ambiente indicado no existe' } } })
+    renderEditor({ value: [3] })
     fireEvent.change(screen.getByLabelText('Aforo (cuántos caben):'), { target: { value: '35' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar aforo' }))
-    expect(await screen.findByText('El aforo de 692F ya está registrado (40). Para cambiarlo, pide al administrador.')).toBeInTheDocument()
+    expect(await screen.findByText('El ambiente indicado no existe')).toBeInTheDocument()
   })
 
   it('con una sola aula no muestra aforos ni pregunta cómo repartir', () => {

@@ -16,12 +16,13 @@ public record ExcepcionNoHabilitadoResponse(
         /** Hora del servidor en que se registró. */
         LocalDateTime fechaHora,
         /** El examen (en el reporte de «Todos los exámenes» cada fila dice de cuál es). */
-        Integer idExamen
+        Integer idExamen,
+        LocalDateTime habilitadaEn
 ) {
     public ExcepcionNoHabilitadoResponse(Integer idExcepcion, Integer idEstudiante, String estudiante, String codigoSis,
                                          String motivoInhabilitacion, String accionTomada, String observaciones, String ambiente,
                                          String registradoPor, LocalDateTime fechaHora) {
         this(idExcepcion, idEstudiante, estudiante, codigoSis, motivoInhabilitacion, accionTomada, observaciones, ambiente,
-                registradoPor, fechaHora, null);
+                registradoPor, fechaHora, null, null);
     }
 }
