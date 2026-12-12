@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CalendarDays, Clock, LoaderCircle, MapPin, RotateCw, ShieldCheck, ShieldX, Sun, WifiOff } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import FotoEstudiante from '../../components/estudiantes/FotoEstudiante'
@@ -6,7 +6,6 @@ import PortalEstudianteLayout from '../../components/estudiantes/PortalEstudiant
 import { PortalCargando, PortalError } from '../../components/estudiantes/PortalEstado'
 import useMiPerfil from '../../hooks/useMiPerfil'
 import useReloj from '../../hooks/useReloj'
-import { ahoraServidorMs } from '../../services/tiempoService'
 import {
   obtenerMisExamenes,
   obtenerMiQr,
@@ -29,7 +28,18 @@ const horaConSegundos = (d: Date) => d.toLocaleTimeString('es-BO', { hour: '2-di
  */
 export default function MiQrPage() {
   const { perfil, cargando, error, recargar } = useMiPerfil()
-  const [qr, setQr] = useState<MiQr | null>(null)
+  const [qr, setQr] = useState<(MiQr & { venceLocal: number }) | null>(null)
+  const enCamino = useRef(false)
+  const vigente = useRef(true)
+  useEffect(() => { vigente.current = true; return () => { vigente.current = false } }, [])
+  const [relojQr, setRelojQr] = useState(() => Date.now())
+  useEffect(() => {
+    const actualizar = () => setRelojQr(Date.now())
+    const timer = window.setInterval(actualizar, 1000)
+    window.addEventListener('focus', actualizar)
+    document.addEventListener('visibilitychange', actualizar)
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', actualizar); document.removeEventListener('visibilitychange', actualizar) }
+  }, [])
   const [sinConexion, setSinConexion] = useState(false)
   const [errorQr, setErrorQr] = useState('')
   // Hora del servidor (no la del celular): si el celular está adelantado o atrasado, el QR se renovaba antes de
@@ -39,19 +49,34 @@ export default function MiQrPage() {
   const [proximo, setProximo] = useState<MiExamen | null | undefined>(undefined)
 
   const pedirQr = useCallback(async () => {
+    if (enCamino.current) return
     if (isOffline()) {
       setSinConexion(true)
       setQr(null)
       return
     }
+    enCamino.current = true
+    const inicio = Date.now()
     try {
-      setQr(await obtenerMiQr())
+      const nuevo = await obtenerMiQr()
+      if (!vigente.current) return
+      const recibido = Date.now()
+      // La vigencia se calcula con dos instantes del servidor, nunca con la hora del teléfono.
+      // Descontar el viaje completo evita alargar el QR por una respuesta lenta.
+      const restante = new Date(nuevo.expiraEn).getTime() - (nuevo.servidorAhora ? new Date(nuevo.servidorAhora).getTime() : recibido)
+      const duracion = Math.max(0, Math.min(nuevo.segundosValidez * 1000, restante) - (recibido - inicio))
+      if (!Number.isFinite(duracion) || duracion <= 0) throw new Error('El QR recibido ya venció. Intenta actualizarlo nuevamente.')
+      setQr({ ...nuevo, venceLocal: recibido + duracion })
+      setRelojQr(recibido)
       setSinConexion(false)
       setErrorQr('')
     } catch (err) {
+      if (!vigente.current) return
       setQr(null)
       if (err instanceof SinConexionError) setSinConexion(true)
       else setErrorQr(err instanceof Error ? err.message : 'No se pudo generar tu QR.')
+    } finally {
+      enCamino.current = false
     }
   }, [])
 
@@ -67,9 +92,16 @@ export default function MiQrPage() {
   // Renovación: un poco antes de que venza, se pide el siguiente.
   useEffect(() => {
     if (!qr) return
-    const restante = new Date(qr.expiraEn).getTime() - ahoraServidorMs() - MARGEN_RENOVACION * 1000
+    const restante = qr.venceLocal - Date.now() - MARGEN_RENOVACION * 1000
     const handle = window.setTimeout(() => { void pedirQr() }, Math.max(0, restante))
     return () => window.clearTimeout(handle)
+  }, [qr, pedirQr])
+
+  useEffect(() => {
+    const alVolver = () => { if (document.visibilityState === 'visible' && (!qr || qr.venceLocal <= Date.now())) void pedirQr() }
+    window.addEventListener('focus', alVolver)
+    document.addEventListener('visibilitychange', alVolver)
+    return () => { window.removeEventListener('focus', alVolver); document.removeEventListener('visibilitychange', alVolver) }
   }, [qr, pedirQr])
 
   // Al volver la conexión se genera un QR nuevo; al perderla se oculta el actual.
@@ -86,11 +118,16 @@ export default function MiQrPage() {
 
   if (perfil && requiereRegistrarFoto(perfil)) return <Navigate to="/estudiante/foto" replace />
 
-  const segundosRestantes = qr ? Math.max(0, Math.ceil((new Date(qr.expiraEn).getTime() - ahora.getTime()) / 1000)) : 0
+  const segundosRestantes = qr ? Math.max(0, Math.ceil((qr.venceLocal - relojQr) / 1000)) : 0
+  const vencido = qr !== null && segundosRestantes === 0
   const noHabilitado = proximo?.habilitado === false
   const carrera = perfil?.carreras?.[0]
   const estado = sinConexion
     ? { texto: 'Sin conexión', clase: 'bg-[#FFF7E6] text-[#92400E]', icono: WifiOff }
+    : vencido || errorQr
+      ? { texto: 'QR vencido o no disponible', clase: 'bg-[#FEF2F2] text-[#B91C1C]', icono: ShieldX }
+    : !qr
+      ? { texto: 'Generando QR', clase: 'bg-[#FFF7E6] text-[#92400E]', icono: Clock }
     : noHabilitado
       ? { texto: 'No habilitado', clase: 'bg-[#FEF2F2] text-[#B91C1C]', icono: ShieldX }
       : { texto: 'QR vigente', clase: 'bg-[#ECFDF5] text-[#047857]', icono: ShieldCheck }
@@ -144,6 +181,12 @@ export default function MiQrPage() {
                       <RotateCw size={14} aria-hidden="true" /> Reintentar
                     </button>
                   </div>
+                ) : vencido ? (
+                  <div role="status" className="px-6 text-center text-sm text-[#B91C1C]">
+                    <ShieldX size={44} className="mx-auto mb-2" aria-hidden="true" />
+                    <p>Tu QR venció. Espera a que se renueve antes de presentarlo.</p>
+                    <button type="button" onClick={() => void pedirQr()} className="mt-2 font-semibold text-[#0439D9]">Actualizar QR</button>
+                  </div>
                 ) : qr ? (
                   <>
                     <img src={`data:image/png;base64,${qr.pngBase64}`} alt="Tu código QR de ingreso" className={`h-full w-full object-contain ${noHabilitado ? 'opacity-40' : ''}`} />
@@ -163,7 +206,7 @@ export default function MiQrPage() {
 
               {qr && !sinConexion && (
                 <div className="mt-3 w-full">
-                  <p className="text-center text-sm font-semibold text-[#011140]">Se renueva en {segundosRestantes} s</p>
+                  <p className="text-center text-sm font-semibold text-[#011140]">{vencido ? 'QR vencido · esperando renovación' : `Se renueva en ${segundosRestantes} s`}</p>
                   <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#E2E8F0]" aria-hidden="true">
                     <div
                       className="h-full rounded-full bg-[#0439D9] transition-[width] duration-1000 ease-linear"

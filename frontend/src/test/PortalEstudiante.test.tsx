@@ -275,7 +275,7 @@ describe('Mi QR (CTA-03)', () => {
 
   it('pide un QR nuevo antes de que venza', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    vi.mocked(obtenerMiQr).mockResolvedValue(qr(10))
+    vi.mocked(obtenerMiQr).mockResolvedValueOnce(qr(10)).mockImplementation(async () => qr())
     vi.mocked(obtenerMisExamenes).mockResolvedValue([])
     renderEn('/estudiante/qr')
     await screen.findByRole('img', { name: 'Tu código QR de ingreso' })
@@ -292,6 +292,31 @@ describe('Mi QR (CTA-03)', () => {
     expect(screen.queryByRole('img', { name: 'Tu código QR de ingreso' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /reintentar/i }))
     expect(await screen.findByRole('img', { name: 'Tu código QR de ingreso' })).toBeInTheDocument()
+  })
+
+  it('usa la hora de emisión del servidor aunque el teléfono tenga varios minutos de diferencia', async () => {
+    const servidor = Date.now() + 170000
+    vi.mocked(obtenerMiQr).mockResolvedValue({ ...qr(), servidorAhora: new Date(servidor).toISOString(), expiraEn: new Date(servidor + 60000).toISOString() })
+    vi.mocked(obtenerMisExamenes).mockResolvedValue([])
+    renderEn('/estudiante/qr')
+    await screen.findByRole('img', { name: 'Tu código QR de ingreso' })
+    expect(screen.getByText(/Se renueva en (5\d|60) s/)).toBeInTheDocument()
+    expect(screen.queryByText(/Se renueva en 2\d\d s/)).not.toBeInTheDocument()
+  })
+
+  it('oculta el QR vencido si la renovación sigue pendiente', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.mocked(obtenerMiQr).mockResolvedValueOnce(qr(10)).mockImplementation(() => new Promise(() => {}))
+    vi.mocked(obtenerMisExamenes).mockResolvedValue([])
+    renderEn('/estudiante/qr')
+    await screen.findByRole('img', { name: 'Tu código QR de ingreso' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(11000) })
+    expect(screen.queryByRole('img', { name: 'Tu código QR de ingreso' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Tu QR venció/)).toBeInTheDocument()
+    expect(screen.getByText('QR vencido · esperando renovación')).toBeInTheDocument()
+    expect(screen.queryByText('Se renueva en 0 s')).not.toBeInTheDocument()
+    expect(screen.queryByText('QR vigente')).not.toBeInTheDocument()
+    expect(obtenerMiQr).toHaveBeenCalledTimes(2)
   })
 
   it('si no está habilitado lo marca sobre el QR y explica la razón', async () => {
