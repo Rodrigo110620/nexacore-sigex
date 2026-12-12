@@ -41,13 +41,13 @@ export interface InicioControl {
   intentosPorHora: number[]
   fotosPorHora: number[]
   qrPorHora: number[]
-  recientes: { fecha: string; tipo: 'INGRESO' | 'INGRESO_MANUAL' | 'INTENTO' | 'FOTO_REPORTADA' | 'QR_DUPLICADO' | 'EXPULSION'
+  recientes: { fecha: string; tipo: 'INGRESO' | 'INGRESO_MANUAL' | 'INTENTO' | 'FOTO_REPORTADA' | 'QR_DUPLICADO' | 'QR_VENCIDO' | 'CI_DUPLICADO' | 'CODIGO_SIS_DUPLICADO' | 'EXPULSION'
     estudiante: string | null; codigo: string | null; examen: string | null }[]
 }
 
 /** «Incidencias → Revisar» (ADMIN): el detalle de las incidencias de hoy. */
 export interface IncidenciaHoy {
-  tipo: 'EXPULSION' | 'INTENTO_INCORRECTO' | 'EXCEPCION' | 'INGRESO_MANUAL' | 'TRASLADO' | 'QR_DUPLICADO'
+  tipo: 'EXPULSION' | 'INTENTO_INCORRECTO' | 'EXCEPCION' | 'INGRESO_MANUAL' | 'TRASLADO' | 'QR_DUPLICADO' | 'QR_VENCIDO' | 'CI_DUPLICADO' | 'CODIGO_SIS_DUPLICADO'
   fechaHora: string
   idExamen: number
   examen: string

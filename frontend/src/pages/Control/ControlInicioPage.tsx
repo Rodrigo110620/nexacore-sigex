@@ -32,6 +32,9 @@ const REGISTRO: Record<Registro['tipo'], { texto: string; clase: string; icono: 
   INTENTO: { texto: 'Intento incorrecto', clase: 'bg-[#FFE4E6] text-[#E11D48]', icono: UserRoundX, circulo: 'bg-[#FFE4E6] text-[#E11D48]' },
   FOTO_REPORTADA: { texto: 'Foto reportada', clase: 'bg-[#EDE9FE] text-[#7C3AED]', icono: ImageUp, circulo: 'bg-[#EDE9FE] text-[#7C3AED]' },
   QR_DUPLICADO: { texto: 'QR duplicado', clase: 'bg-[#FFEDD5] text-[#C2410C]', icono: Copy, circulo: 'bg-[#FFEDD5] text-[#C2410C]' },
+  QR_VENCIDO: { texto: 'QR vencido', clase: 'bg-[#FFEDD5] text-[#C2410C]', icono: Copy, circulo: 'bg-[#FFEDD5] text-[#C2410C]' },
+  CI_DUPLICADO: { texto: 'Identificación duplicada por CI', clase: 'bg-[#EDE9FE] text-[#7C3AED]', icono: IdCard, circulo: 'bg-[#EDE9FE] text-[#7C3AED]' },
+  CODIGO_SIS_DUPLICADO: { texto: 'Identificación duplicada por código SIS', clase: 'bg-[#EDE9FE] text-[#7C3AED]', icono: IdCard, circulo: 'bg-[#EDE9FE] text-[#7C3AED]' },
   EXPULSION: { texto: 'Expulsión', clase: 'bg-[#FFE4E6] text-[#BE123C]', icono: Ban, circulo: 'bg-[#FFE4E6] text-[#BE123C]' },
 }
 
@@ -184,7 +187,7 @@ function Indicadores({ datos, horaActual }: { datos: InicioControl; horaActual: 
       serie: serie(datos.intentosPorHora), linea: ['#FB7185', '#E11D48'], pie: 'Registrados por ti hoy' },
     { titulo: 'Fotos reportadas', valor: datos.fotosReportadas, icono: ImageUp, color: 'text-[#7C3AED]', fondo: 'from-[#F5F3FF] to-[#EDE9FE]',
       serie: serie(datos.fotosPorHora), linea: ['#A78BFA', '#7C3AED'], pie: 'Pendientes de revisión del ADMIN' },
-    { titulo: 'QR duplicados', valor: datos.qrDuplicados, icono: Copy, color: 'text-[#D97706]', fondo: 'from-[#FFFBEB] to-[#FEF3C7]',
+    { titulo: 'Incidencias de identificación', valor: datos.qrDuplicados, icono: Copy, color: 'text-[#D97706]', fondo: 'from-[#FFFBEB] to-[#FEF3C7]',
       serie: serie(datos.qrPorHora), linea: ['#FBBF24', '#EA580C'], pie: datos.qrDuplicados ? 'Reportados por ti hoy' : 'Ninguno reportado hoy' },
   ]
   return (

@@ -81,7 +81,10 @@ public class InicioControlService {
                     SELECT creado_en, 'FOTO_REPORTADA', id_estudiante, CAST(NULL AS VARCHAR), id_examen FROM reporte_foto
                     WHERE id_usuario = :yo AND creado_en >= :desde AND creado_en < :hasta
                     UNION ALL
-                    SELECT fecha_hora_servidor, 'QR_DUPLICADO', id_estudiante_qr, CAST(NULL AS VARCHAR), id_examen FROM reporte_qr_duplicado
+                    SELECT fecha_hora_servidor, CASE WHEN metodo_identificacion = 'CI' THEN 'CI_DUPLICADO'
+                        WHEN metodo_identificacion = 'CODIGO_SIS' THEN 'CODIGO_SIS_DUPLICADO'
+                        WHEN qr_vencido THEN 'QR_VENCIDO' ELSE 'QR_DUPLICADO' END,
+                        id_estudiante_qr, CAST(NULL AS VARCHAR), id_examen FROM reporte_qr_duplicado
                     WHERE id_usuario_control = :yo AND fecha_hora_servidor >= :desde AND fecha_hora_servidor < :hasta
                     UNION ALL
                     SELECT fecha_hora, 'EXPULSION', id_estudiante, CAST(NULL AS VARCHAR), id_examen FROM expulsion

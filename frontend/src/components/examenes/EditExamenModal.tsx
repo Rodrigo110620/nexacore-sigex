@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import useListaVisible from '../../hooks/useListaVisible'
 import {
   X,
   Info,
@@ -137,6 +138,7 @@ export default function EditExamenModal({ isOpen, examen, onClose, onSuccess }: 
   const submittingRef = useRef(false)
   const [ambienteFilter, setAmbienteFilter] = useState('')
   const [ambienteListOpen, setAmbienteListOpen] = useState(false)
+  const listaAmbientesRef = useListaVisible(ambienteListOpen)
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const ambienteBoxRef = useRef<HTMLDivElement | null>(null)
   const [asignaturaOk, setAsignaturaOk] = useState(false)
@@ -751,7 +753,7 @@ export default function EditExamenModal({ isOpen, examen, onClose, onSuccess }: 
                     </button>
                   </div>
                   {ambienteListOpen && !loadingAmbientes && (
-                    <ul role="listbox" className="mt-1 max-h-40 overflow-y-auto overscroll-contain rounded-lg border border-[#D8E3F5] bg-white py-1 shadow-md">
+                    <ul ref={listaAmbientesRef} role="listbox" className="mt-1 max-h-40 overflow-y-auto overscroll-contain rounded-lg border border-[#D8E3F5] bg-white py-1 shadow-md">
                       {ambientesFiltrados.length === 0 ? (
                         <li className="px-3 py-2 text-xs text-gray-400">Sin coincidencias</li>
                       ) : ambientesFiltrados.map((a) => (

@@ -13,6 +13,9 @@ const TIPOS: Record<IncidenciaHoy['tipo'], { nombre: string; icono: typeof Ban; 
   INGRESO_MANUAL: { nombre: 'Ingreso manual', icono: ClipboardPen, clase: 'bg-[#EEF2FF] text-[#4338CA]' },
   TRASLADO: { nombre: 'Traslado de aula', icono: ArrowRightLeft, clase: 'bg-[#E9F1FF] text-[#0439D9]' },
   QR_DUPLICADO: { nombre: 'QR duplicado', icono: Copy, clase: 'bg-[#FFF7ED] text-[#C2410C]' },
+  QR_VENCIDO: { nombre: 'QR vencido', icono: Copy, clase: 'bg-[#FFF7ED] text-[#C2410C]' },
+  CI_DUPLICADO: { nombre: 'Identificación duplicada por CI', icono: ClipboardPen, clase: 'bg-[#EEF2FF] text-[#4338CA]' },
+  CODIGO_SIS_DUPLICADO: { nombre: 'Identificación duplicada por código SIS', icono: ClipboardPen, clase: 'bg-[#EEF2FF] text-[#4338CA]' },
 }
 
 /** «Incidencias → Revisar» del inicio del ADMIN: qué incidencias hubo hoy, sin salir del inicio. */
@@ -40,7 +43,7 @@ export default function IncidenciasHoyModal({ onClose }: { onClose: () => void }
         <div className="flex items-start gap-3 border-b border-[#EEF2F7] px-4 py-3 sm:px-5">
           <div className="min-w-0 flex-1">
             <h2 id="incidencias-hoy-titulo" className="text-base font-bold text-[#011140]">Incidencias de hoy</h2>
-            <p className="text-xs text-[#627A9B]">{lista ? `${lista.length} ${lista.length === 1 ? 'incidencia' : 'incidencias'} · de la más reciente a la más antigua` : 'Expulsiones, intentos, excepciones, ingresos manuales, traslados y QR duplicados.'}</p>
+            <p className="text-xs text-[#627A9B]">{lista ? `${lista.length} ${lista.length === 1 ? 'incidencia' : 'incidencias'} · de la más reciente a la más antigua` : 'Expulsiones, intentos, excepciones, ingresos manuales, traslados e incidencias por QR, CI o código SIS.'}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#45628D] hover:bg-[#F1F5F9]">
             <X size={18} aria-hidden="true" />

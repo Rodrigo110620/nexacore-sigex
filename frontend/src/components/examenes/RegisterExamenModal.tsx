@@ -22,6 +22,7 @@ import {
   type RegisterExamenFormState,
 } from '../../types/examen.types'
 import { crearAmbiente, listarAmbientes, listarAmbientesConDisponibilidad, type AmbienteDto } from '../../services/ambienteService'
+import useListaVisible from '../../hooks/useListaVisible'
 import PersonalControlRegistro from './PersonalControlRegistro'
 import { crearExamen, crucesDeEstudiantes, validarHorarioRegistro, type CruceEstudianteDto, type ModoReparto, type TipoExamen } from '../../services/examenService'
 import { TIPOS_EXAMEN, textoTipoExamen } from '../../utils/examenFormat'
@@ -125,6 +126,7 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
   const submittingRef = useRef(false)
   const [ambienteFilter, setAmbienteFilter] = useState('')
   const [ambienteListOpen, setAmbienteListOpen] = useState(false)
+  const listaAmbientesRef = useListaVisible(ambienteListOpen)
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const ambienteBoxRef = useRef<HTMLDivElement | null>(null)
   const [asignaturaOk, setAsignaturaOk] = useState(false)
@@ -947,6 +949,7 @@ export default function RegisterExamenModal({ isOpen, onClose, onSuccess, materi
 
                   {ambienteListOpen && !loadingAmbientes && (
                     <ul
+                      ref={listaAmbientesRef}
                       role="listbox"
                       className="mt-1 max-h-40 overflow-y-auto overscroll-contain rounded-lg border border-[#D8E3F5] bg-white py-1 shadow-md"
                     >

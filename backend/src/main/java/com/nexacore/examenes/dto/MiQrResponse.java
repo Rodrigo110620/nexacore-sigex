@@ -7,5 +7,6 @@ public record MiQrResponse(
         String contenido,
         String pngBase64,
         Instant expiraEn,
-        int segundosValidez
+        int segundosValidez,
+        Instant servidorAhora
 ) {}

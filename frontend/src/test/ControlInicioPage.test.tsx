@@ -113,7 +113,7 @@ describe('ControlInicioPage (sección 17 de Figma)', () => {
     expect(within(within(indicadores).getByRole('article', { name: 'Ingresos que registré' })).getByText('Hoy · 8 por QR o CI y 1 manual')).toBeInTheDocument()
     expect(within(indicadores).getByRole('article', { name: 'Intentos incorrectos' })).toHaveTextContent('2')
     expect(within(indicadores).getByRole('article', { name: 'Fotos reportadas' })).toHaveTextContent('Pendientes de revisión del ADMIN')
-    expect(within(indicadores).getByRole('article', { name: 'QR duplicados' })).toHaveTextContent('Ninguno reportado hoy')
+    expect(within(indicadores).getByRole('article', { name: 'Incidencias de identificación' })).toHaveTextContent('Ninguno reportado hoy')
     expect(screen.getByRole('img', { name: 'Ingresos que registré: por hora' })).toBeInTheDocument()
 
     const tabla = screen.getByRole('table', { name: 'Mis registros de hoy' })
@@ -124,6 +124,15 @@ describe('ControlInicioPage (sección 17 de Figma)', () => {
     expect(filas()[2]).toHaveTextContent('Ingreso manual')
     fireEvent.click(screen.getByRole('button', { name: /Ver todos mis registros/ }))
     expect(filas()).toHaveLength(8)
+  })
+
+  it('distingue los métodos de identificación en los registros del control', async () => {
+    vi.mocked(obtenerInicioControl).mockResolvedValue(mios({ recientes: ['QR_DUPLICADO', 'QR_VENCIDO', 'CI_DUPLICADO', 'CODIGO_SIS_DUPLICADO'].map((tipo, i) => ({ ...registro(i), tipo: tipo as InicioControl['recientes'][number]['tipo'] })) }))
+    await renderPanel()
+    const tabla = screen.getByRole('table', { name: 'Mis registros de hoy' })
+    for (const etiqueta of ['QR duplicado', 'QR vencido', 'Identificación duplicada por CI', 'Identificación duplicada por código SIS']) {
+      expect(within(tabla).getByText(etiqueta)).toBeInTheDocument()
+    }
   })
 
   it('lista los exámenes de hoy con su estado, su avance y a qué hora abre el próximo', async () => {

@@ -5,6 +5,7 @@ import { CheckCircle2, Copy, X } from 'lucide-react'
 import { listarQrPendientes, marcarQrRevisado, type ReporteQrPendiente } from '../../services/reporteQrDuplicadoConsultaService'
 import { fechaHoraNumerica } from '../../utils/examenFormat'
 import ErrorCarga from '../ui/ErrorCarga'
+import { ETIQUETA_METODO_IDENTIFICACION } from '../../services/reporteQrDuplicadoService'
 
 /**
  * «QR duplicados reportados» del inicio del ADMIN: los que faltan revisar, de todos los exámenes. Cada uno lleva a su
@@ -49,7 +50,7 @@ export default function QrPendientesModal({ onClose, onRevisado }: { onClose: ()
       <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl">
         <div className="flex items-start gap-3 border-b border-[#EEF2F7] px-4 py-3 sm:px-5">
           <div className="min-w-0 flex-1">
-            <h2 id="qr-pendientes-titulo" className="text-base font-bold text-[#011140]">QR duplicados por revisar</h2>
+            <h2 id="qr-pendientes-titulo" className="text-base font-bold text-[#011140]">Incidencias de identificación por revisar</h2>
             <p className="text-xs text-[#627A9B]">{lista ? `${lista.length} ${lista.length === 1 ? 'reporte' : 'reportes'} · del más reciente al más antiguo` : 'Reportes del personal de control que faltan revisar.'}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#45628D] hover:bg-[#F1F5F9]">
@@ -63,16 +64,16 @@ export default function QrPendientesModal({ onClose, onRevisado }: { onClose: ()
           ) : !lista ? (
             <p role="status" className="py-8 text-center text-sm text-[#627A9B]">Cargando reportes…</p>
           ) : lista.length === 0 ? (
-            <p className="py-8 text-center text-sm text-[#627A9B]">No quedan QR duplicados por revisar.</p>
+            <p className="py-8 text-center text-sm text-[#627A9B]">No quedan incidencias de identificación por revisar.</p>
           ) : (
-            <ul className="divide-y divide-[#EEF2F7]" aria-label="QR duplicados por revisar">
+            <ul className="divide-y divide-[#EEF2F7]" aria-label="Incidencias de identificación por revisar">
               {lista.map(({ idExamen, examen, reporte }) => {
                 const enlace = `/dashboard/control/${idExamen}/informacion?pestana=intentos&hora=${encodeURIComponent(reporte.fechaHora.slice(0, 16))}`
                 return (
                   <li key={reporte.idReporte} className="flex items-start gap-3 py-3">
                     <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFF7ED] text-[#C2410C]"><Copy size={15} aria-hidden="true" /></span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-[#011140]">QR de {reporte.estudianteQr}</p>
+                      <p className="text-sm font-semibold text-[#011140]">{reporte.qrVencido ? 'QR vencido' : `Identificación duplicada por ${ETIQUETA_METODO_IDENTIFICACION[reporte.metodoIdentificacion ?? 'QR']}`} · {reporte.estudianteQr}</p>
                       <p className="text-xs text-[#627A9B]">Lo presentó {reporte.nombresPresentado}{examen ? ` · ${examen}` : ''}</p>
                       <p className="text-xs text-[#627A9B]">{reporte.detalle} · {reporte.personalControl}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-3">

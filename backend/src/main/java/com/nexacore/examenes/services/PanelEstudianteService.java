@@ -169,7 +169,7 @@ public class PanelEstudianteService {
     public MiQrResponse qr(String email) {
         QrEstudianteService.QrTemporal qr = qrService.generarTemporal(estudianteDe(email));
         return new MiQrResponse(qr.contenido(), Base64.getEncoder().encodeToString(qr.png()), qr.expiraEn(),
-                QrEstudianteService.SEGUNDOS_QR_TEMPORAL);
+                QrEstudianteService.SEGUNDOS_QR_TEMPORAL, java.time.Instant.now());
     }
 
     private MiExamenResponse aExamen(Integer idEstudiante, String nombreCompleto, AsistenciaExamen a) {
