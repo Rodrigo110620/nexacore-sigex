@@ -32,6 +32,9 @@ const ESTILO_MOTIVO: Record<string, [string, string, string, string, LucideIcon]
   AULA_INCORRECTA: ['#FB923C', '#EA580C', '#FFEDD5', 'text-[#EA580C]', MapPin],
   NO_HABILITADO: ['#FBBF24', '#D97706', '#FEF3C7', 'text-[#D97706]', Ban],
   QR_DUPLICADO: ['#A78BFA', '#7C3AED', '#EDE9FE', 'text-[#7C3AED]', QrCode],
+  QR_VENCIDO: ['#A78BFA', '#7C3AED', '#EDE9FE', 'text-[#7C3AED]', QrCode],
+  CI_DUPLICADO: ['#818CF8', '#4F46E5', '#E0E7FF', 'text-[#4F46E5]', UserRound],
+  CODIGO_SIS_DUPLICADO: ['#38BDF8', '#0284C7', '#E0F2FE', 'text-[#0284C7]', UserRound],
   FUERA_HORARIO: ['#94A3B8', '#64748B', '#F1F5F9', 'text-[#64748B]', Clock3],
   OTRO_EXAMEN: ['#C084FC', '#9333EA', '#F3E8FF', 'text-[#9333EA]', CalendarClock],
 }
@@ -512,7 +515,7 @@ function Pendientes({ datos, onCambio }: { datos: InicioAdmin; onCambio: () => v
   // El QR abre la lista de pendientes (con su examen y «Marcar revisado»): Reportes no tiene QR duplicados.
   const filas: [LucideIcon, string, string, number, string | (() => void)][] = [
     [ImageIcon, 'Fotos por revisar', 'Cambios de foto y fotos reportadas', fotos, '/dashboard/estudiantes/fotos'],
-    [QrCode, 'QR duplicados reportados', 'Pendientes de revisión', qrDuplicados, () => setVerQr(true)],
+    [QrCode, 'Incidencias de identificación', 'QR, CI y código SIS · por revisar', qrDuplicados, () => setVerQr(true)],
     [UserX, 'Intentos de ingreso incorrectos', 'Hoy', intentosHoy, '/dashboard/reportes?pestana=intentos&periodo=hoy'],
   ]
   const total = fotos + qrDuplicados + intentosHoy

@@ -69,7 +69,8 @@ public class ReporteQrDuplicadoController {
     public ResponseEntity<Void> marcarRevisado(@PathVariable Integer idReporte, Authentication authentication) {
         var reporte = service.marcarRevisado(idReporte, authentication.getName());
         auditoria.registrar("QR_DUPLICADO_REVISADO", com.nexacore.examenes.services.AuditoriaService.datos("idExamen", reporte.getIdExamen(),
-                "idEstudiante", reporte.getIdEstudianteQr(), "presentado", reporte.getNombresPresentado()));
+                "idEstudiante", reporte.getIdEstudianteQr(), "presentado", reporte.getNombresPresentado(),
+                "metodoIdentificacion", reporte.getMetodoIdentificacion().name(), "qrVencido", reporte.isQrVencido()));
         return ResponseEntity.noContent().build();
     }
 

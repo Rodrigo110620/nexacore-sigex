@@ -241,11 +241,11 @@ class HistorialPresentacion {
                 yield new Vista(v.objetivo(), v.resumen(), null, datos(d, "aula", "Aula donde se presentó"));
             }
             case "QR_DUPLICADO_REPORTADO" -> {
-                Vista v = enExamen(d, "Reportó un QR duplicado de ");
+                Vista v = enExamen(d, "Reportó " + tipoIdentificacion(d) + " de ");
                 yield new Vista(v.objetivo(), v.resumen(), v.motivo(), datos(d, "presentado", "Quien lo presentó"));
             }
             case "QR_DUPLICADO_REVISADO" -> {
-                Vista v = enExamen(d, "Revisó el reporte de QR duplicado de ");
+                Vista v = enExamen(d, "Revisó el reporte de " + tipoIdentificacion(d) + " de ");
                 yield new Vista(v.objetivo(), v.resumen(), null, datos(d, "presentado", "Quien lo presentó"));
             }
             case "MATERIAS_ASIGNADAS" -> {
@@ -320,6 +320,14 @@ class HistorialPresentacion {
     }
 
     /** «Expulsó a Ana Pérez» con el examen como objetivo y el motivo aparte. */
+    private static String tipoIdentificacion(JsonNode d) {
+        return switch (d.path("metodoIdentificacion").asText("QR")) {
+            case "CI" -> "una identificación duplicada por CI";
+            case "CODIGO_SIS" -> "una identificación duplicada por código SIS";
+            default -> d.path("qrVencido").asBoolean(false) ? "un QR vencido" : "un QR duplicado";
+        };
+    }
+
     private Vista enExamen(JsonNode d, String verbo) {
         return new Vista(examen(d), verbo + estudiante(d.path("idEstudiante").asInt()), texto(d, "motivo"), List.of());
     }

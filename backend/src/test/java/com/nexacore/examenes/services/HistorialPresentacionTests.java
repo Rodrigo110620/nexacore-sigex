@@ -39,6 +39,16 @@ class HistorialPresentacionTests {
     }
 
     @Test
+    void diferenciaQrCiYCodigoSisEnElHistorial() throws Exception {
+        for (String[] caso : new String[][]{{"QR", "QR duplicado"}, {"CI", "identificación duplicada por CI"}, {"CODIGO_SIS", "identificación duplicada por código SIS"}}) {
+            var datos = json.createObjectNode().put("idEstudiante", 6).put("idExamen", 2).put("metodoIdentificacion", caso[0]);
+            assertThat(presentacion().vista("QR_DUPLICADO_REPORTADO", datos).resumen()).contains(caso[1]);
+            assertThat(presentacion().vista("QR_DUPLICADO_REVISADO", datos).resumen()).contains(caso[1]);
+        }
+        assertThat(presentacion().vista("QR_DUPLICADO_REPORTADO", leer("{\"idEstudiante\":6,\"qrVencido\":true}" )).resumen()).contains("QR vencido");
+    }
+
+    @Test
     void reprogramarMuestraSoloLoQueCambioConNombresYElMotivo() throws Exception {
         var vista = presentacion().vista("EXAMEN_REPROGRAMADO", leer("""
                 {"idExamen":2,"motivo":"Fecha cambiada",

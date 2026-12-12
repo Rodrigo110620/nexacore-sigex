@@ -161,7 +161,10 @@ public class InicioAdminService {
                         LEFT JOIN ambiente ao ON ao.id_ambiente = t.id_ambiente_origen
                         LEFT JOIN ambiente ad ON ad.id_ambiente = t.id_ambiente_destino
                         WHERE t.fecha_hora_traslado >= :inicioHoy AND t.fecha_hora_traslado < :finHoy
-                    UNION ALL SELECT 'QR_DUPLICADO', fecha_hora_servidor, id_examen, id_estudiante_qr, detalle FROM reporte_qr_duplicado
+                    UNION ALL SELECT CASE WHEN metodo_identificacion = 'CI' THEN 'CI_DUPLICADO'
+                        WHEN metodo_identificacion = 'CODIGO_SIS' THEN 'CODIGO_SIS_DUPLICADO'
+                        WHEN qr_vencido THEN 'QR_VENCIDO' ELSE 'QR_DUPLICADO' END,
+                        fecha_hora_servidor, id_examen, id_estudiante_qr, detalle FROM reporte_qr_duplicado
                         WHERE fecha_hora_servidor >= :inicioHoy AND fecha_hora_servidor < :finHoy
                 ) i
                 JOIN examen ex ON ex.id_examen = i.id_examen
@@ -212,14 +215,25 @@ public class InicioAdminService {
                 SELECT COUNT(*) FROM registro_control_ingreso
                 WHERE resultado_autorizacion = 'DENEGADO' AND motivo_denegacion LIKE 'Fuera de tiempo%' AND fecha_hora >= :desdeHora
                 """, p, Integer.class);
-        Integer qr = jdbc.queryForObject("SELECT COUNT(*) FROM reporte_qr_duplicado WHERE fecha_hora_servidor >= :desdeHora", p, Integer.class);
+        List<InicioAdminResponse.Motivo> identificaciones = jdbc.query("""
+                SELECT metodo_identificacion, qr_vencido, COUNT(*) FROM reporte_qr_duplicado
+                WHERE fecha_hora_servidor >= :desdeHora GROUP BY metodo_identificacion, qr_vencido
+                """, p, (rs, i) -> {
+            String metodo = rs.getString(1);
+            boolean vencido = rs.getBoolean(2);
+            String tipo = "CI".equals(metodo) ? "CI_DUPLICADO" : "CODIGO_SIS".equals(metodo)
+                    ? "CODIGO_SIS_DUPLICADO" : vencido ? "QR_VENCIDO" : "QR_DUPLICADO";
+            String etiqueta = "CI".equals(metodo) ? "Identificación duplicada por CI" : "CODIGO_SIS".equals(metodo)
+                    ? "Identificación duplicada por código SIS" : vencido ? "QR vencido" : "QR duplicado";
+            return new InicioAdminResponse.Motivo(etiqueta, rs.getInt(3), tipo);
+        });
         List<InicioAdminResponse.Motivo> lista = new ArrayList<>(List.of(
                 new InicioAdminResponse.Motivo("No inscrito en la materia", c[0], MotivoIntento.NO_INSCRITO),
                 new InicioAdminResponse.Motivo(AULA_INCORRECTA, c[1], MotivoIntento.AULA_INCORRECTA),
                 new InicioAdminResponse.Motivo("No habilitado", c[2], MotivoIntento.NO_HABILITADO),
-                new InicioAdminResponse.Motivo("QR vencido o duplicado", qr == null ? 0 : qr, "QR_DUPLICADO"),
                 new InicioAdminResponse.Motivo("Fuera del horario", fuera == null ? 0 : fuera, MotivoIntento.FUERA_HORARIO),
                 new InicioAdminResponse.Motivo("Otro examen a la misma hora", c[3], MotivoIntento.OTRO_EXAMEN)));
+        lista.addAll(identificaciones);
         lista.removeIf(m -> m.cantidad() == 0);
         lista.sort(java.util.Comparator.comparingInt(InicioAdminResponse.Motivo::cantidad).reversed());
         return lista;
