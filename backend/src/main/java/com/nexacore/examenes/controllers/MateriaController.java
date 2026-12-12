@@ -76,7 +76,7 @@ public class MateriaController {
         return ResponseEntity.ok(materiaCatalogoService.importar(file.getBytes(), file.getOriginalFilename()));
     }
 
-    @Operation(summary = "Plantilla para importar materias", description = "csv o xlsx, con dos filas de ejemplo. Solo ADMIN.")
+    @Operation(summary = "Plantilla para importar materias", description = "CSV o XLSX con encabezados. Solo ADMIN.")
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/plantilla.{formato}")
     public ResponseEntity<byte[]> plantilla(@org.springframework.web.bind.annotation.PathVariable String formato) {
@@ -87,7 +87,7 @@ public class MateriaController {
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/catalogo.{formato}")
     public ResponseEntity<byte[]> catalogo(@org.springframework.web.bind.annotation.PathVariable String formato) {
-        return archivo(formato, materiaCatalogoService.catalogoCsv(), materiaCatalogoService::catalogoXlsx, "plantilla_materias");
+        return archivo(formato, materiaCatalogoService.catalogoCsv(), materiaCatalogoService::catalogoXlsx, "catalogo_materias");
     }
 
     private static ResponseEntity<byte[]> archivo(String formato, byte[] csv, java.util.function.Supplier<byte[]> xlsx, String nombre) {

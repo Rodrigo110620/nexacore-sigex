@@ -41,7 +41,7 @@ function mensajeDe(err: unknown, porDefecto: string): string {
  * Registrar o editar una materia, con el mismo formato que Registrar Estudiante: hoja inferior en el celular, centrado en
  * escritorio. Las carreras se eligen por facultad; las elegidas quedan como etiquetas (puede combinar varias facultades).
  */
-const claveNombre = (valor: string) => valor.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase()
+const claveNombre = (valor: string) => valor.trim().replace(/\s+/g, ' ').toLowerCase()
 
 export default function MateriaFormModal({ materia, carreras, catalogo = [], onClose, onGuardada }: {
   /** null: nueva materia. */

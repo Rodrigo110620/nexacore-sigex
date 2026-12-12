@@ -64,7 +64,8 @@ abstract class ExpulsionPostgresBase {
         int usuario = jdbc.queryForObject("INSERT INTO usuario(nombre,apellidos,ci,email,password,estado) VALUES ('Ana','Prueba',?,?,'x','activo') RETURNING id_usuario",
                 Integer.class, "CON" + n, email);
         jdbc.update("INSERT INTO docente(id_usuario,categoria) VALUES (?,'INTERINO')", usuario);
-        int materia = jdbc.queryForObject("INSERT INTO materia(sigla,nombre) VALUES (?,'Concurrencia') RETURNING id_materia", Integer.class, "CON" + n);
+        int materia = jdbc.queryForObject("INSERT INTO materia(sigla,nombre) VALUES (?,?) RETURNING id_materia",
+                Integer.class, "CON" + n, "Concurrencia " + n);
         paralelo = jdbc.queryForObject("INSERT INTO paralelo(id_materia,id_docente,nombre_grupo) VALUES (?,?,'1') RETURNING id_paralelo", Integer.class, materia, usuario);
         examen = jdbc.queryForObject("INSERT INTO examen(id_paralelo,fecha,hora_inicio,duracion_minutos,id_materia,id_docente,id_ambiente) VALUES (?,CURRENT_DATE-1,'08:00',60,?,?,(SELECT min(id_ambiente) FROM ambiente)) RETURNING id_examen",
                 Integer.class, paralelo, materia, usuario);
