@@ -5,6 +5,7 @@ import RegisterExamenModal from '../components/examenes/RegisterExamenModal'
 import type { ExamenDto } from '../services/examenService'
 import { crearExamen, validarHorarioRegistro } from '../services/examenService'
 import { materiaYGrupo } from '../utils/examenFormat'
+import { listarAmbientes } from '../services/ambienteService'
 
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ nombre: 'Ana Rojas', isAdmin: false, roles: ['DOCENTE'], permisos: ['EXAMENES_GESTIONAR_PROPIOS'] }),
@@ -29,6 +30,26 @@ const base: ExamenDto = {
 }
 
 describe('Tipo de examen (parciales, final, segunda instancia, mesa)', () => {
+  it('al abrir las aulas desplaza las opciones al área visible y permite seleccionarlas', async () => {
+    vi.mocked(listarAmbientes).mockResolvedValueOnce([{ id: 3, nombre: '606', capacidad: 30, ubicacion: 'FCyT' }])
+    const desplazar = vi.fn()
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: desplazar })
+    try {
+      render(<MemoryRouter><RegisterExamenModal isOpen onClose={vi.fn()} materiaInicial={{ id: 2, nombre: 'Cálculo II' }} /></MemoryRouter>)
+      fireEvent.change(await screen.findByLabelText(/Tipo de examen/), { target: { value: 'PRIMER_PARCIAL' } })
+      fireEvent.click(screen.getByRole('button', { name: /Siguiente paso/ }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Abrir lista de ambientes' }))
+      const aula = await screen.findByRole('option', { name: /606/ })
+      await waitFor(() => expect(desplazar).toHaveBeenCalledWith({ block: 'nearest' }))
+      fireEvent.click(aula)
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      expect(screen.getByLabelText(/Ambiente \/ Aula Asignada/)).toHaveProperty('value', expect.stringContaining('606'))
+    } finally {
+      if (original) Object.defineProperty(Element.prototype, 'scrollIntoView', original)
+      else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
+  })
   it('permite abrir y cerrar el mismo modal sin cambiar el orden de sus hooks', async () => {
     const props = { onClose: vi.fn(), materiaInicial: { id: 2, nombre: 'Cálculo II' } }
     const modal = (isOpen: boolean) => <MemoryRouter><RegisterExamenModal {...props} isOpen={isOpen} /></MemoryRouter>
