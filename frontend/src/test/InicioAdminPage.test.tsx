@@ -202,22 +202,22 @@ describe('InicioAdminPage', () => {
     expect(await screen.findByText('Destino /dashboard/reportes?pestana=intentos&periodo=hoy')).toBeInTheDocument()
   })
 
-  it('«Incidencias por revisar»: el QR abre los pendientes, lleva a su examen y se puede marcar revisado', async () => {
+  it.each(['QR', 'CI', 'CODIGO_SIS'] as const)('«Incidencias por revisar»: distingue %s y permite revisar el reporte', async (metodo) => {
     vi.mocked(listarQrPendientes).mockResolvedValue([{ idExamen: 9, examen: 'Física I · G1', reporte: {
       idReporte: 5, estudianteQr: 'Ana Paz', codigoSisQr: '202600001', nombresPresentado: 'Otra Persona', ciPresentado: null,
       presentoCarnet: false, codigoSisPresentado: null, detalle: 'El QR era de otro', personalControl: 'Luis Paz', estado: 'PENDIENTE',
-      fechaHora: '2026-11-03T09:15:00' } }])
+      fechaHora: '2026-11-03T09:15:00', metodoIdentificacion: metodo } }])
     vi.mocked(marcarQrRevisado).mockResolvedValue(undefined)
     montar()
     const seccion = await screen.findByRole('region', { name: 'Incidencias por revisar' })
-    fireEvent.click(within(seccion).getByRole('button', { name: /QR duplicados reportados/ }))
-    const modal = await screen.findByRole('dialog', { name: 'QR duplicados por revisar' })
-    expect(await within(modal).findByText('QR de Ana Paz')).toBeInTheDocument()
+    fireEvent.click(within(seccion).getByRole('button', { name: /Incidencias de identificación/ }))
+    const modal = await screen.findByRole('dialog', { name: 'Incidencias de identificación por revisar' })
+    expect(await within(modal).findByText(`Identificación duplicada por ${metodo === 'CODIGO_SIS' ? 'código SIS' : metodo} · Ana Paz`)).toBeInTheDocument()
     expect(within(modal).getByRole('link', { name: /Ver en el examen/ })).toHaveAttribute('href',
       '/dashboard/control/9/informacion?pestana=intentos&hora=2026-11-03T09%3A15')
     const llamadas = vi.mocked(obtenerInicioAdmin).mock.calls.length
     fireEvent.click(within(modal).getByRole('button', { name: /Marcar revisado/ }))
-    expect(await within(modal).findByText('No quedan QR duplicados por revisar.')).toBeInTheDocument()
+    expect(await within(modal).findByText('No quedan incidencias de identificación por revisar.')).toBeInTheDocument()
     expect(marcarQrRevisado).toHaveBeenCalledWith(5)
     // El contador del inicio se vuelve a pedir.
     await vi.waitFor(() => expect(vi.mocked(obtenerInicioAdmin).mock.calls.length).toBeGreaterThan(llamadas))

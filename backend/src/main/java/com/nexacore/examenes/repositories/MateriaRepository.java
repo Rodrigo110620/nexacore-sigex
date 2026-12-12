@@ -9,9 +9,16 @@ import java.util.List;
 import java.util.Optional;
 
 public interface MateriaRepository extends JpaRepository<Materia, Integer> {
-    /** Con nombres repetidos entre planes (V64), la primera; el registro normal elige por id. */
+    /** Compatibilidad con peticiones de examen que todavía identifican la materia por nombre. */
     Optional<Materia> findFirstByNombreIgnoreCaseOrderByIdAsc(String nombre);
     Optional<Materia> findBySiglaIgnoreCase(String sigla);
+
+    @Query(value = """
+            SELECT nombre FROM public.materia
+            WHERE public.normalizar_nombre_materia(nombre) COLLATE "C" = public.normalizar_nombre_materia(:nombre)
+              AND id_materia IS DISTINCT FROM CAST(:excepto AS integer)
+            """, nativeQuery = true)
+    Optional<String> nombreEnConflicto(@Param("nombre") String nombre, @Param("excepto") Integer excepto);
 
     @Query("""
             SELECT m FROM Materia m

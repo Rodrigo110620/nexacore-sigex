@@ -140,6 +140,7 @@ export interface MiQr {
   pngBase64: string
   expiraEn: string
   segundosValidez: number
+  servidorAhora?: string
 }
 
 function errorDePanel(error: unknown, fallback: string): Error {

@@ -36,7 +36,7 @@ export default function ImportarMateriasModal({ onClose, onImportado }: { onClos
     setDescargando(`${que}-${formato}`)
     setError('')
     try {
-      guardarArchivo(await obtenerArchivo(`/materias/${que}.${formato}`, undefined, `plantilla_materias.${formato}`))
+      guardarArchivo(await obtenerArchivo(`/materias/${que}.${formato}`, undefined, `${que}_materias.${formato}`))
     } catch {
       setError('No se pudo descargar el archivo. Revisa tu conexión e intenta de nuevo.')
     } finally {
@@ -87,19 +87,22 @@ export default function ImportarMateriasModal({ onClose, onImportado }: { onClos
             <p className="text-xs font-semibold text-[#011140]">Columnas</p>
             <ul className="mt-1 list-inside list-disc space-y-0.5">
               <li><b>sigla</b>: la del plan de estudios (2 a 15 letras, números o guiones). Si ya existe, la fila actualiza esa materia.</li>
-              <li><b>nombre</b>: de 3 a 100 caracteres.</li>
+              <li><b>nombre</b>: único, de 3 a 100 caracteres. Si ya existe con otra sigla, edite la materia existente para añadir carreras o corregir la sigla.</li>
               <li><b>carreras</b> (opcional): por nombre o código, separadas por «|». Vacía: no cambia sus carreras.</li>
             </ul>
           </section>
 
           <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-[#45628D]">La plantilla trae las materias actuales: edítalas, agrega filas y vuelve a subirla.</p>
+            <p className="text-xs text-[#45628D]">Agregue filas a la plantilla vacía o descargue el catálogo para actualizar las materias existentes.</p>
             <div className="flex w-full shrink-0 flex-col items-stretch gap-1 sm:w-auto sm:items-end">
-              {botonDescarga('catalogo', 'xlsx', 'Descargar plantilla')}
-              <button type="button" onClick={() => void descargar('catalogo', 'csv')} disabled={descargando !== ''}
-                className="text-center text-[11px] font-semibold text-[#0439D9] underline-offset-2 hover:underline disabled:opacity-60 sm:text-right">
-                o descárgala en CSV
-              </button>
+              {botonDescarga('plantilla', 'xlsx', 'Plantilla Excel')}
+              {botonDescarga('catalogo', 'xlsx', 'Catálogo Excel')}
+              <div className="flex flex-wrap justify-center gap-x-3 sm:justify-end">
+                <button type="button" onClick={() => void descargar('plantilla', 'csv')} disabled={descargando !== ''}
+                  className="text-[11px] font-semibold text-[#0439D9] underline-offset-2 hover:underline disabled:opacity-60">Plantilla CSV</button>
+                <button type="button" onClick={() => void descargar('catalogo', 'csv')} disabled={descargando !== ''}
+                  className="text-[11px] font-semibold text-[#0439D9] underline-offset-2 hover:underline disabled:opacity-60">Catálogo CSV</button>
+              </div>
             </div>
           </div>
 
